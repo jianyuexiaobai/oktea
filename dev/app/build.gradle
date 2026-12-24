@@ -1,0 +1,93 @@
+plugins {
+    id 'com.android.application'
+}
+
+def simpleTeaVersionName = '0.1.1'
+
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+def hasReleaseKeystore = keystorePropertiesFile.exists()
+if (hasReleaseKeystore) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+    hasReleaseKeystore = keystoreProperties['storeFile'] != null
+}
+
+android {
+    namespace 'com.tanukimao.top'
+    compileSdk 34
+    buildToolsVersion '36.0.0'
+
+    defaultConfig {
+        applicationId 'com.tanukimao.top'
+        minSdk 21
+        targetSdk 34
+        versionCode 3
+        versionName simpleTeaVersionName
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    signingConfigs {
+        debugLocal {
+            // A project-local debug-only key. It is not a release key and must
+            // never be used to publish a production build.
+            storeFile rootProject.file('keystore/debug.keystore')
+            storePassword 'android'
+            keyAlias 'teatimerdebug'
+            keyPassword 'android'
+        }
+        if (hasReleaseKeystore) {
+            release {
+                // Local release signing material is read from the untracked
+                // keystore.properties file; never commit it to the repository.
+                storeFile rootProject.file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+            signingConfig signingConfigs.debugLocal
+        }
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Use the private release key configured in keystore.properties.
+            // Only fall back to the public debug-local key when it is absent.
+            signingConfig hasReleaseKeystore ? signingConfigs.release : signingConfigs.debugLocal
+        }
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType('release')) { variant ->
+        def dateFormat = new java.text.SimpleDateFormat('yyyyMMdd', java.util.Locale.ROOT)
+        dateFormat.timeZone = java.util.TimeZone.getTimeZone('Asia/Shanghai')
+        def buildDate = dateFormat.format(new Date())
+        def channel = simpleTeaVersionName.toLowerCase(java.util.Locale.ROOT).contains('beta')
+                ? 'beta' : 'release'
+        variant.outputs.forEach { output ->
+            output.outputFileName.set("OkTea${buildDate}_universal_v${simpleTeaVersionName}${channel}.apk")
+        }
+    }
+}
+
+dependencies {
+    // 项目暂不启用热更新；原先只作为占位、从未被业务代码调用的
+    // Tinker 运行时依赖已移除，以减小 APK 与安装后的 ART 编译体积。
+}

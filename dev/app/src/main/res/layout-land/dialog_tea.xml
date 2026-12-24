@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingLeft="20dp"
+    android:paddingTop="8dp"
+    android:paddingRight="20dp"
+    android:paddingBottom="4dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <EditText
+            android:id="@+id/et_tea_name"
+            style="@style/Input"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="物料名称"
+            android:maxLength="16"
+            android:singleLine="true" />
+
+        <EditText
+            android:id="@+id/et_tea_brew"
+            style="@style/Input"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginLeft="10dp"
+            android:hint="预制分钟"
+            android:inputType="number"
+            android:maxLength="4"
+            android:singleLine="true" />
+
+        <EditText
+            android:id="@+id/et_tea_keep"
+            style="@style/Input"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginLeft="10dp"
+            android:hint="提醒分钟"
+            android:inputType="number"
+            android:maxLength="4"
+            android:singleLine="true" />
+    </LinearLayout>
+
+    <TextView
+        style="@style/SectionHint"
+        android:layout_marginTop="8dp"
+        android:text="预制时间可填 0（不需要预制）或 1—1440 分钟；倒计时提醒为 1—1440 分钟（最长 24 小时），从点选物料的那一刻开始计算。物料名称不能重复。" />
+</LinearLayout>

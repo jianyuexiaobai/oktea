@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="360dp"
+    android:background="@color/background">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingLeft="20dp"
+        android:paddingTop="8dp"
+        android:paddingRight="20dp"
+        android:paddingBottom="8dp">
+
+            <TextView
+
+                style="@style/SectionHint"
+
+                android:text="单独设置大倒计时卡的背景色、透明度、大小和字体颜色。字号随浮窗大小等比缩放；临期/过期仍使用安全提示色。" />
+
+            <CheckBox
+                android:id="@+id/cb_big_click_through"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="大倒计时点击穿透" />
+
+            <TextView
+                style="@style/SectionHint"
+                android:text="开启后，大倒计时只显示、不接收点击，触摸会穿透到下面的内容；点击开始预制和 × 删除暂时不可用。" />
+
+            <TextView
+
+                android:layout_width="wrap_content"
+
+                android:layout_height="wrap_content"
+
+                android:layout_marginTop="6dp"
+
+                android:text="背景颜色"
+
+                android:textColor="@color/ink"
+
+                android:textSize="14sp" />
+
+            <LinearLayout
+
+                android:id="@+id/ll_big_bg_palette"
+
+                android:layout_width="match_parent"
+
+                android:layout_height="wrap_content"
+
+                android:layout_marginTop="4dp"
+
+                android:orientation="horizontal" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="自定义背景色（R,G,B）"
+                android:textColor="@color/ink"
+                android:textSize="12sp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <EditText
+                    android:id="@+id/et_big_bg_rgb"
+                    style="@style/Input"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:hint="例如 11,61,54"
+                    android:imeOptions="actionDone"
+                    android:inputType="number"
+                    android:singleLine="true"
+                    android:textSize="13sp" />
+                <TextView
+                    android:id="@+id/btn_apply_big_bg_rgb"
+                    style="@style/InlineAction"
+                    android:layout_marginLeft="8dp"
+                    android:text="应用" />
+            </LinearLayout>
+
+            <LinearLayout
+
+                android:layout_width="match_parent"
+
+                android:layout_height="wrap_content"
+
+                android:layout_marginTop="8dp"
+
+                android:gravity="center_vertical"
+
+                android:orientation="horizontal">
+
+                <TextView
+
+                    android:layout_width="0dp"
+
+                    android:layout_height="wrap_content"
+
+                    android:layout_weight="1"
+
+                    android:text="背景透明度"
+
+                    android:textColor="@color/ink"
+
+                    android:textSize="14sp" />
+
+                <TextView
+
+                    android:id="@+id/tv_big_alpha_value"
+
+                    android:layout_width="wrap_content"
+
+                    android:layout_height="wrap_content"
+
+                    android:text="100%"
+
+                    android:textColor="@color/primary"
+
+                    android:textSize="13sp"
+
+                    android:textStyle="bold" />
+
+            </LinearLayout>
+
+            <SeekBar
+
+                android:id="@+id/sb_big_alpha"
+
+                android:layout_width="match_parent"
+
+                android:layout_height="wrap_content"
+
+                android:max="80" />
+
+            <LinearLayout
+
+                android:layout_width="match_parent"
+
+                android:layout_height="wrap_content"
+
+                android:layout_marginTop="8dp"
+
+                android:gravity="center_vertical"
+
+                android:orientation="horizontal">
+
+                <TextView
+
+                    android:layout_width="0dp"
+
+                    android:layout_height="wrap_content"
+
+                    android:layout_weight="1"
+
+                    android:text="浮窗大小（字号随大小等比缩放）"
+
+                    android:textColor="@color/ink"
+
+                    android:textSize="14sp" />
+
+                <TextView
+
+                    android:id="@+id/tv_big_scale_value"
+
+                    android:layout_width="wrap_content"
+
+                    android:layout_height="wrap_content"
+
+                    android:text="100%"
+
+                    android:textColor="@color/primary"
+
+                    android:textSize="13sp"
+
+                    android:textStyle="bold" />
+
+            </LinearLayout>
+
+            <SeekBar
+
+                android:id="@+id/sb_big_scale"
+
+                android:layout_width="match_parent"
+
+                android:layout_height="wrap_content"
+
+                android:max="60" />
+
+            <TextView
+
+                android:layout_width="wrap_content"
+
+                android:layout_height="wrap_content"
+
+                android:layout_marginTop="8dp"
+
+                android:text="倒计时字体颜色"
+
+                android:textColor="@color/ink"
+
+                android:textSize="14sp" />
+
+            <LinearLayout
+
+                android:id="@+id/ll_big_font_palette"
+
+                android:layout_width="match_parent"
+
+                android:layout_height="wrap_content"
+
+                android:layout_marginTop="4dp"
+
+                android:orientation="horizontal" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="自定义字体颜色（R,G,B）"
+                android:textColor="@color/ink"
+                android:textSize="12sp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <EditText
+                    android:id="@+id/et_big_font_rgb"
+                    style="@style/Input"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:hint="例如 255,255,255"
+                    android:imeOptions="actionDone"
+                    android:inputType="number"
+                    android:singleLine="true"
+                    android:textSize="13sp" />
+                <TextView
+                    android:id="@+id/btn_apply_big_font_rgb"
+                    style="@style/InlineAction"
+                    android:layout_marginLeft="8dp"
+                    android:text="应用" />
+            </LinearLayout>
+
+
+    </LinearLayout>
+</ScrollView>

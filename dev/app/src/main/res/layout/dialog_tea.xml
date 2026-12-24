@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingLeft="20dp"
+    android:paddingTop="8dp"
+    android:paddingRight="20dp"
+    android:paddingBottom="4dp">
+
+    <EditText
+        android:id="@+id/et_tea_name"
+        style="@style/Input"
+        android:hint="物料名称"
+        android:maxLength="16"
+        android:singleLine="true" />
+
+    <EditText
+        android:id="@+id/et_tea_brew"
+        style="@style/Input"
+        android:layout_marginTop="10dp"
+        android:hint="预制时间（分钟，0=不需要预制）"
+        android:inputType="number"
+        android:maxLength="4"
+        android:singleLine="true" />
+
+    <EditText
+        android:id="@+id/et_tea_keep"
+        style="@style/Input"
+        android:layout_marginTop="10dp"
+        android:hint="倒计时提醒（分钟，最长 24 小时）"
+        android:inputType="number"
+        android:maxLength="4"
+        android:singleLine="true" />
+
+    <TextView
+        style="@style/SectionHint"
+        android:layout_marginTop="8dp"
+        android:text="预制时间可填 0（不需要预制）或 1—1440 分钟；倒计时提醒为 1—1440 分钟（最长 24 小时），从点选物料的那一刻开始计算。物料名称不能重复。" />
+</LinearLayout>

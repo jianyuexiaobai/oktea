@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="360dp"
+    android:background="@color/background">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingLeft="20dp"
+        android:paddingTop="8dp"
+        android:paddingRight="20dp"
+        android:paddingBottom="8dp">
+
+        <TextView
+            style="@style/SectionHint"
+            android:text="同步设置仅手动发起 / 报废提醒变化自动同步。" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="当前活动设备（可多选）"
+            android:textColor="@color/ink"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_lan_active_empty"
+            style="@style/SectionHint"
+            android:text="暂未发现活动设备；只有打开了局域网同步的设备才会显示在这里。" />
+
+        <LinearLayout
+            android:id="@+id/ll_lan_active_devices"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <TextView
+            android:id="@+id/btn_lan_settings_send"
+            style="@style/MenuEntry"
+            android:text="向所选设备发送设置同步  ›" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="活动检查（秒）"
+                android:textColor="@color/ink"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+            <EditText
+                android:id="@+id/et_lan_heartbeat"
+                style="@style/Input"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginLeft="10dp"
+                android:hint="1—3600 秒"
+                android:imeOptions="actionDone"
+                android:inputType="number"
+                android:maxLength="4"
+                android:singleLine="true"
+                android:textSize="13sp" />
+            <TextView
+                android:id="@+id/btn_apply_lan_heartbeat"
+                style="@style/InlineAction"
+                android:layout_marginLeft="6dp"
+                android:text="应用" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tv_lan_heartbeat_hint"
+            style="@style/SectionHint"
+            android:text="默认 60 秒。该延迟越低，检查到其他设备的概率越大，延迟越高越节省带宽。" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="允许接收其他设备的设置同步请求"
+                android:textColor="@color/ink"
+                android:textSize="15sp" />
+            <Switch
+                android:id="@+id/sw_lan_settings_receive"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/SectionHint"
+            android:text="其他设备发起设置同步会弹窗，接受后才覆盖所选类别。黑名单中的设备会被永久拒绝。" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="局域网黑名单（点击名称移出）"
+            android:textColor="@color/ink"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_lan_blacklist_empty"
+            style="@style/SectionHint"
+            android:text="当前没有拉黑的设备。" />
+
+        <LinearLayout
+            android:id="@+id/ll_lan_blacklist_devices"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+    </LinearLayout>
+</ScrollView>
