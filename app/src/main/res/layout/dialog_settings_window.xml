@@ -1,0 +1,304 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="360dp"
+    android:background="@color/background">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingLeft="20dp"
+        android:paddingTop="8dp"
+        android:paddingRight="20dp"
+        android:paddingBottom="8dp">
+
+        <TextView
+
+            style="@style/SectionHint"
+
+            android:text="下面的设置会立即生效并自动保存。" />
+
+
+
+        <LinearLayout
+
+            android:layout_width="match_parent"
+
+            android:layout_height="wrap_content"
+
+            android:layout_marginTop="10dp"
+
+            android:gravity="center_vertical"
+
+            android:orientation="horizontal">
+
+            <TextView
+
+                android:layout_width="0dp"
+
+                android:layout_height="wrap_content"
+
+                android:layout_weight="1"
+
+                android:text="悬浮球大小"
+
+                android:textColor="@color/ink"
+
+                android:textSize="14sp" />
+
+            <TextView
+
+                android:id="@+id/tv_ball_size_value"
+
+                android:layout_width="wrap_content"
+
+                android:layout_height="wrap_content"
+
+                android:text="100%"
+
+                android:textColor="@color/primary"
+
+                android:textSize="13sp"
+
+                android:textStyle="bold" />
+
+        </LinearLayout>
+
+        <SeekBar
+
+            android:id="@+id/sb_ball_size"
+
+            android:layout_width="match_parent"
+
+            android:layout_height="wrap_content"
+
+            android:max="60" />
+
+
+
+        <LinearLayout
+
+            android:layout_width="match_parent"
+
+            android:layout_height="wrap_content"
+
+            android:layout_marginTop="8dp"
+
+            android:gravity="center_vertical"
+
+            android:orientation="horizontal">
+
+            <TextView
+
+                android:layout_width="0dp"
+
+                android:layout_height="wrap_content"
+
+                android:layout_weight="1"
+
+                android:text="悬浮球透明度"
+
+                android:textColor="@color/ink"
+
+                android:textSize="14sp" />
+
+            <TextView
+
+                android:id="@+id/tv_ball_alpha_value"
+
+                android:layout_width="wrap_content"
+
+                android:layout_height="wrap_content"
+
+                android:text="100%"
+
+                android:textColor="@color/primary"
+
+                android:textSize="13sp"
+
+                android:textStyle="bold" />
+
+        </LinearLayout>
+
+        <SeekBar
+
+            android:id="@+id/sb_ball_alpha"
+
+            android:layout_width="match_parent"
+
+            android:layout_height="wrap_content"
+
+            android:max="70" />
+
+
+
+
+        <LinearLayout
+
+            android:layout_width="match_parent"
+
+            android:layout_height="wrap_content"
+
+            android:layout_marginTop="8dp"
+
+            android:gravity="center_vertical"
+
+            android:orientation="horizontal">
+
+            <TextView
+
+                android:layout_width="0dp"
+
+                android:layout_height="wrap_content"
+
+                android:layout_weight="1"
+
+                android:text="计时卡片文字与间距"
+
+                android:textColor="@color/ink"
+
+                android:textSize="14sp" />
+
+            <TextView
+
+                android:id="@+id/tv_card_size_value"
+
+                android:layout_width="wrap_content"
+
+                android:layout_height="wrap_content"
+
+                android:text="100%"
+
+                android:textColor="@color/primary"
+
+                android:textSize="13sp"
+
+                android:textStyle="bold" />
+
+        </LinearLayout>
+
+        <SeekBar
+
+            android:id="@+id/sb_card_size"
+
+            android:layout_width="match_parent"
+
+            android:layout_height="wrap_content"
+
+            android:max="60" />
+
+
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <CheckBox
+                android:id="@+id/cb_ball_hide_enabled"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="双击隐藏悬浮球"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:id="@+id/ll_ball_hide_seconds"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+                <EditText
+                    android:id="@+id/et_ball_hide_seconds"
+                    style="@style/Input"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:hint="1—3600 秒"
+                    android:imeOptions="actionDone"
+                    android:inputType="number"
+                    android:maxLength="4"
+                    android:singleLine="true"
+                    android:textSize="13sp" />
+                <TextView
+                    android:id="@+id/btn_apply_ball_hide_seconds"
+                    style="@style/InlineAction"
+                    android:layout_marginLeft="6dp"
+                    android:text="应用" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            style="@style/SectionHint"
+            android:text="开启后双击悬浮球临时隐藏悬浮窗；请输入 1—3600 秒并点「应用」，到时自动恢复。长按 2 秒退出悬浮球。" />
+
+        <TextView
+
+            android:layout_width="wrap_content"
+
+            android:layout_height="wrap_content"
+
+            android:layout_marginTop="8dp"
+
+            android:text="悬浮菜单显示项"
+
+            android:textColor="@color/ink"
+
+            android:textSize="14sp"
+
+            android:textStyle="bold" />
+
+        <CheckBox
+
+            android:id="@+id/cb_menu_tea"
+
+            android:layout_width="wrap_content"
+
+            android:layout_height="wrap_content"
+
+            android:text="开始预制物料" />
+
+        <CheckBox
+
+            android:id="@+id/cb_menu_custom"
+
+            android:layout_width="wrap_content"
+
+            android:layout_height="wrap_content"
+
+            android:text="自定义" />
+
+        <CheckBox
+
+            android:id="@+id/cb_menu_batch"
+
+            android:layout_width="wrap_content"
+
+            android:layout_height="wrap_content"
+
+            android:text="计时提醒" />
+
+
+
+        <TextView
+
+            android:id="@+id/btn_reset_position"
+
+            style="@style/ActionSecondary"
+
+            android:layout_marginTop="10dp"
+
+            android:text="重置悬浮球和面板位置" />
+
+        <TextView
+
+            style="@style/SectionHint"
+
+            android:text="拖动悬浮球可以改变位置，拖动任务面板标题可以移动面板，位置会自动保存。" />
+
+    </LinearLayout>
+</ScrollView>

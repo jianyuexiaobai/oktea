@@ -1,0 +1,254 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/background"
+    android:focusable="true"
+    android:focusableInTouchMode="true"
+    android:descendantFocusability="beforeDescendants"
+    android:orientation="horizontal"
+    android:paddingLeft="16dp"
+    android:paddingTop="12dp"
+    android:paddingRight="16dp"
+    android:paddingBottom="12dp">
+
+    <ScrollView
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="0.95"
+        android:fillViewport="true"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingRight="10dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="It'sOk"
+                android:textColor="@color/ink"
+                android:textSize="27sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_device_info"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:textSize="12sp"
+                android:textColor="@color/muted" />
+
+            <TextView style="@style/SectionTitle" android:text="使用说明" />
+            <TextView
+                style="@style/SectionHint"
+                android:lineSpacingExtra="4dp"
+                android:text="1. 点右侧「开启悬浮球」；第一次需要允许「显示在其他应用上层」。\n2. 点悬浮球打开菜单，双击临时隐藏，长按 2 秒退出（点菜单外空白处关闭）；在物料设置勾选「一级菜单」的物料会直接列在菜单里，点它或到「预制」里选物料都会先生成报废倒计时；从菜单点「计时提醒」打开面板，再点这条报废倒计时 → 才开始预制倒计时。「自定义」可输入 1—999 分钟。\n3. 预制完成后先响短提示音，接着播报语音；临期提醒与预制提示默认循环 5 次，可在设置里调 0—20 次（0 为无限循环）。点「已处理」可立即中断；其它计时点「知道了」结束。\n4. 过期提醒持续响铃，直到点「已处理」，不受循环次数设置影响；各同步中的设备都会播报。\n5. 「计时提醒」面板不会自动展开；从菜单「计时提醒」打开后会保持常驻，点「收起」隐藏。\n6. 需要多台设备共享时，每台都打开局域网同步并连接同一 Wi-Fi，无需设置主机；未结束的计时在重启后按原定截止时间继续。" />
+
+            <TextView style="@style/SectionTitle" android:text="关于局域网" />
+            <TextView
+                style="@style/SectionHint"
+                android:text="局域网同步不加密、无主机。只适合可信的家庭或店内网络；需要路由器允许设备之间的 UDP 广播，系统时间应大致一致。同步只包含计时与报废提醒，不包含物料设置和悬浮窗外观。" />
+
+            <TextView
+                android:id="@+id/tv_about"
+                style="@style/SectionHint"
+                android:layout_marginTop="18dp"
+                android:text="It'sOk · 开源 MIT 许可" />
+        </LinearLayout>
+    </ScrollView>
+
+    <ScrollView
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1.45"
+        android:background="@drawable/bg_card"
+        android:fillViewport="true"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView style="@style/SectionTitle" android:text="设置与状态" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="悬浮球"
+                    android:textColor="@color/primary"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_ball_state"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="已关闭"
+                    android:textColor="@color/ink"
+                    android:textSize="21sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_overlay_hint"
+                    style="@style/SectionHint"
+                    android:layout_marginTop="4dp"
+                    android:text="开启后屏幕会出现可拖动的悬浮球。" />
+
+                <TextView
+                    android:id="@+id/btn_toggle_ball"
+                    style="@style/ActionPrimary"
+                    android:layout_marginTop="10dp"
+                    android:text="开启悬浮球" />
+            </LinearLayout>
+
+            <TextView style="@style/SectionTitle" android:text="报废提醒" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="启用报废提醒与到期提醒"
+                    android:textColor="@color/ink"
+                    android:textSize="15sp" />
+                <Switch
+                    android:id="@+id/sw_batch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+            <TextView
+                style="@style/SectionHint"
+                android:text="提前提醒时间（对新创建的提醒生效）：" />
+            <LinearLayout
+                android:id="@+id/ll_lead"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:orientation="horizontal" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="提示播报循环次数（0—20，0=无限）"
+                    android:textColor="@color/ink"
+                    android:textSize="14sp" />
+                <TextView
+                    android:id="@+id/tv_prompt_repeat_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="5 次"
+                    android:textColor="@color/primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+            <SeekBar
+                android:id="@+id/sb_prompt_repeat"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="20" />
+            <TextView
+                style="@style/SectionHint"
+                android:text="用于预制完成和临期提醒；0 = 一直循环到点「已处理」。过期提醒不受此项影响，会一直响到点「已处理」。" />
+            <TextView
+                android:id="@+id/tv_batch_summary"
+                style="@style/SectionHint"
+                android:layout_marginTop="8dp"
+                android:text="当前没有进行中的报废提醒" />
+
+            <TextView style="@style/SectionTitle" android:text="局域网同步（无主机）" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="开启局域网同步"
+                    android:textColor="@color/ink"
+                    android:textSize="15sp" />
+                <Switch
+                    android:id="@+id/sw_lan"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+            <TextView
+                android:id="@+id/tv_lan_status"
+                style="@style/SectionHint"
+                android:layout_marginTop="6dp"
+                android:text="未开启" />
+            <TextView
+                style="@style/SectionHint"
+                android:text="同一 Wi-Fi 下的设备会自动发现，无需指定主机。任何一台设备都能新增、确认和处理计时与报废提醒。只同步计时和报废提醒，不加密；请只在可信的家庭或店内网络使用。" />
+            <LinearLayout
+                android:id="@+id/ll_lan_actions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal"
+                android:visibility="gone">
+                <TextView
+                    android:id="@+id/btn_lan_state_sync"
+                    style="@style/MenuEntry"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginTop="0dp"
+                    android:gravity="center"
+                    android:text="立即同步计时与提醒" />
+                <TextView
+                    android:id="@+id/btn_lan_settings_sync"
+                    style="@style/MenuEntry"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginLeft="8dp"
+                    android:layout_marginTop="0dp"
+                    android:gravity="center"
+                    android:text="同步设置" />
+            </LinearLayout>
+
+            <TextView style="@style/SectionTitle" android:text="更多设置" />
+            <TextView
+                style="@style/SectionHint"
+                android:text="高级设置点击打开；修改立即生效并自动保存。" />
+            <TextView
+                android:id="@+id/btn_open_tea_settings"
+                style="@style/MenuEntry"
+                android:text="物料设置  ›" />
+            <TextView
+                android:id="@+id/btn_open_window_settings"
+                style="@style/MenuEntry"
+                android:text="悬浮窗设置  ›" />
+            <TextView
+                android:id="@+id/btn_open_big_timer_settings"
+                style="@style/MenuEntry"
+                android:text="浮窗倒计时  ›" />
+
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>
