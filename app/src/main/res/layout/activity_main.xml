@@ -20,7 +20,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="It'sOk"
+            android:text="It's Ok Tea"
             android:textColor="@color/ink"
             android:textSize="27sp"
             android:textStyle="bold" />
@@ -41,23 +41,28 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <TextView
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="悬浮球"
-                android:textColor="@color/primary"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tv_ball_state"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="已关闭"
-                android:textColor="@color/ink"
-                android:textSize="21sp"
-                android:textStyle="bold" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="悬浮球"
+                    android:textColor="@color/primary"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/tv_ball_state"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="已关闭"
+                    android:textColor="@color/ink"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/tv_overlay_hint"
@@ -65,11 +70,37 @@
                 android:layout_marginTop="4dp"
                 android:text="开启后屏幕会出现可拖动的悬浮球。" />
 
-            <TextView
-                android:id="@+id/btn_toggle_ball"
-                style="@style/ActionPrimary"
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:text="开启悬浮球" />
+                android:baselineAligned="false"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/btn_reset_position"
+                    style="@style/ActionSecondary"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="8dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp"
+                    android:textSize="15sp"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:text="重置悬浮球和面板位置"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/btn_toggle_ball"
+                    style="@style/ActionPrimary"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="开启悬浮球" />
+            </LinearLayout>
         </LinearLayout>
 
         <TextView style="@style/SectionTitle" android:text="报废提醒" />
@@ -91,6 +122,27 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content" />
         </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="管理提醒常驻"
+                android:textColor="@color/ink"
+                android:textSize="15sp" />
+            <Switch
+                android:id="@+id/sw_task_pin"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+        <TextView
+            style="@style/SectionHint"
+            android:text="打开后只能点「收起」关闭；关闭后点击窗口外任意空白处即可收起。" />
         <TextView
             style="@style/SectionHint"
             android:text="提前提醒时间（对新创建的提醒生效）：" />
@@ -207,18 +259,22 @@
             android:id="@+id/btn_open_big_timer_settings"
             style="@style/MenuEntry"
             android:text="浮窗倒计时  ›" />
+        <TextView
+            android:id="@+id/btn_open_popup_settings"
+            style="@style/MenuEntry"
+            android:text="弹窗设置  ›" />
 
         <TextView style="@style/SectionTitle" android:text="使用说明" />
         <TextView
             style="@style/SectionHint"
             android:lineSpacingExtra="4dp"
-            android:text="1. 点「开启悬浮球」；第一次需要允许「显示在其他应用上层」。\n2. 点悬浮球打开菜单，双击临时隐藏，长按 2 秒退出（点菜单外空白处关闭）；在物料设置勾选「一级菜单」的物料会直接列在菜单里，点它或到「预制」里选物料都会先生成报废倒计时；从菜单点「计时提醒」打开面板，再点这条报废倒计时 → 才开始预制倒计时。「自定义」可输入 1—999 分钟。\n3. 预制完成后先响短提示音，接着播报语音；临期提醒与预制提示默认循环 5 次，可在设置里调 0—20 次（0 为无限循环）。点「已处理」可立即中断；其它计时点「知道了」结束。\n4. 过期提醒持续响铃，直到点「已处理」，不受循环次数设置影响；各同步中的设备都会播报。\n5. 「计时提醒」面板不会自动展开；从菜单「计时提醒」打开后会保持常驻，点「收起」隐藏。\n6. 需要多台设备共享时，每台都打开局域网同步并连接同一 Wi-Fi，无需设置主机；未结束的计时在重启后按原定截止时间继续。" />
+            android:text="1. 点「开启悬浮球」；第一次需要允许「显示在其他应用上层」。\n2. 点悬浮球打开菜单，双击临时隐藏，长按 2 秒退出（点菜单外空白处关闭）；在物料设置勾选「一级菜单」的物料会直接列在菜单里，点它或到「预制」里选物料都会先生成报废倒计时；从菜单点「管理提醒」打开面板，再点这条报废倒计时 → 才开始预制倒计时。「自定义」可输入 1—999 分钟。\n3. 预制完成后先响短提示音，接着播报语音；临期提醒与预制提示默认循环 5 次，可在设置里调 0—20 次（0 为无限循环）。点「已处理」可立即中断；其它计时点「知道了」结束。\n4. 过期提醒持续响铃，直到点「已处理」，不受循环次数设置影响；各同步中的设备都会播报。\n5. 「管理提醒」面板不会自动展开；从菜单「管理提醒」打开后会保持常驻，点「收起」隐藏。\n6. 需要多台设备共享时，每台都打开局域网同步并连接同一 Wi-Fi，无需设置主机；未结束的计时在重启后按原定截止时间继续。" />
 
         <TextView
             android:id="@+id/tv_about"
             style="@style/SectionHint"
             android:layout_marginTop="18dp"
-            android:text="It'sOk · 开源 MIT 许可" />
+            android:text="It's Ok Tea · 开源 MIT 许可" />
 
     </LinearLayout>
 </ScrollView>

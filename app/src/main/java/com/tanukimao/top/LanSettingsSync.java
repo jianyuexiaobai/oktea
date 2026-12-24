@@ -20,12 +20,13 @@ final class LanSettingsSync {
     static final String CAT_BALL = "ball";
     static final String CAT_BIG_TIMER = "big_timer";
     static final String CAT_MATERIALS = "materials";
+    static final String CAT_POPUP = "popup";
 
     static final String[] CATEGORY_IDS = {
-            CAT_REMINDER, CAT_BALL, CAT_BIG_TIMER, CAT_MATERIALS
+            CAT_REMINDER, CAT_BALL, CAT_BIG_TIMER, CAT_MATERIALS, CAT_POPUP
     };
     static final String[] CATEGORY_LABELS = {
-            "报废提醒与播报", "悬浮球与菜单", "浮窗倒计时", "物料设置"
+            "报废提醒与播报", "悬浮球与菜单", "浮窗倒计时", "物料设置", "弹窗设置"
     };
 
     private LanSettingsSync() {
@@ -33,7 +34,8 @@ final class LanSettingsSync {
 
     static boolean isKnownCategory(String id) {
         return CAT_REMINDER.equals(id) || CAT_BALL.equals(id)
-                || CAT_BIG_TIMER.equals(id) || CAT_MATERIALS.equals(id);
+                || CAT_BIG_TIMER.equals(id) || CAT_MATERIALS.equals(id)
+                || CAT_POPUP.equals(id);
     }
 
     static String labelFor(String id) {
@@ -116,6 +118,14 @@ final class LanSettingsSync {
                 }
                 data.put(CAT_MATERIALS, teas);
             }
+            if (categories.contains(CAT_POPUP)) {
+                JSONObject item = new JSONObject();
+                item.put("popup_enabled", AppConfig.popupEnabled(context));
+                item.put("popup_scale", AppConfig.popupScalePercent(context));
+                item.put("popup_alpha", AppConfig.popupAlphaPercent(context));
+                item.put("popup_bg_color", AppConfig.popupBackgroundColor(context));
+                data.put(CAT_POPUP, item);
+            }
             return data;
         } catch (JSONException e) {
             return null;
@@ -143,6 +153,10 @@ final class LanSettingsSync {
         }
         if (categories.contains(CAT_BIG_TIMER)
                 && !validBigTimer(data.optJSONObject(CAT_BIG_TIMER))) {
+            return false;
+        }
+        if (categories.contains(CAT_POPUP)
+                && !validPopup(data.optJSONObject(CAT_POPUP))) {
             return false;
         }
         List<TeaType> teas = null;
@@ -178,6 +192,13 @@ final class LanSettingsSync {
             AppConfig.setBigTimerFontColor(context, item.optInt("big_timer_font_color"));
             AppConfig.setBigTimerClickThrough(context, item.optBoolean("big_click_through"));
         }
+        if (categories.contains(CAT_POPUP)) {
+            JSONObject item = data.optJSONObject(CAT_POPUP);
+            AppConfig.setPopupEnabled(context, item.optBoolean("popup_enabled"));
+            AppConfig.setPopupScalePercent(context, item.optInt("popup_scale"));
+            AppConfig.setPopupAlphaPercent(context, item.optInt("popup_alpha"));
+            AppConfig.setPopupBackgroundColor(context, item.optInt("popup_bg_color"));
+        }
         if (teas != null) {
             TeaStore.save(context, teas);
         }
@@ -193,14 +214,8 @@ final class LanSettingsSync {
         if (lead == null || repeat == null) {
             return false;
         }
-        boolean validLead = false;
-        for (int option : AppConfig.LEAD_OPTIONS) {
-            if (option == lead) {
-                validLead = true;
-                break;
-            }
-        }
-        return validLead && repeat >= AppConfig.PROMPT_REPEAT_MIN
+        return lead >= AppConfig.LEAD_MINUTES_MIN && lead <= AppConfig.LEAD_MINUTES_MAX
+                && repeat >= AppConfig.PROMPT_REPEAT_MIN
                 && repeat <= AppConfig.PROMPT_REPEAT_MAX;
     }
 
@@ -227,6 +242,17 @@ final class LanSettingsSync {
                 AppConfig.BIG_TIMER_SCALE_MIN, AppConfig.BIG_TIMER_SCALE_MAX)
                 && integer(item, "big_timer_bg_color") != null
                 && integer(item, "big_timer_font_color") != null;
+    }
+
+    private static boolean validPopup(JSONObject item) {
+        if (item == null || bool(item, "popup_enabled") == null) {
+            return false;
+        }
+        return inRange(integer(item, "popup_scale"),
+                AppConfig.POPUP_SCALE_MIN, AppConfig.POPUP_SCALE_MAX)
+                && inRange(integer(item, "popup_alpha"),
+                AppConfig.POPUP_ALPHA_MIN, AppConfig.POPUP_ALPHA_MAX)
+                && integer(item, "popup_bg_color") != null;
     }
 
     private static List<TeaType> parseMaterials(JSONArray array) {

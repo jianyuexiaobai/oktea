@@ -1,30 +1,8 @@
-# 热更新接口（开发中，未启用）
+# 热更新接口（已移除）
 
-状态：Tinker 运行时依赖已加入，**仅声明接口，尚未初始化、未下载补丁、未加载补丁**。
+状态：原 `com.tencent.tinker:tinker-android-lib:1.9.15.5` 运行时依赖与
+`HotfixManager` 接口仅为占位，从未被业务代码引用，也未初始化或加载补丁。
+2026-12-24 已移除二者，以减小 APK 与安装后的 ART 编译体积。
 
-## 当前已加入
-
-- `app/build.gradle`：`com.tencent.tinker:tinker-android-lib:1.9.15.5`
-- `app/src/main/java/com/tanukimao/top/hotfix/HotfixManager.java`
-  - `isInitialized()`
-  - `applyPatch(Context, String)`
-  - `cleanPatch(Context)`
-  - `isPatchLoaded(Context)`
-  - `currentPatchVersion(Context)`
-
-宿主目前没有任何代码引用 `HotfixManager`，也没有 Tinker 的 `ApplicationLike` / `TinkerApplication` 初始化。Tinker 依赖自带的 Manifest service 会由 Manifest merger 带入，但没有调用时不会执行热更新。
-
-## 后续调试时需要补齐
-
-1. Tinker `ApplicationLike` / `TinkerApplication` 宿主初始化，以及 `TinkerInstaller.install(...)`。
-2. Tinker Gradle 插件或 CLI 的补丁生成配置（生成补丁文件，而不是把任意 dex 直接当补丁）。
-3. 先下载到 App 私有目录、验签、校验 SHA-256、校验基础版本，再调用 `HotfixManager.applyPatch(...)`。
-4. 冷启动加载结果回调、成功标记、回滚/清理和版本展示。
-5. 调试完成前，以上步骤都不接入正常业务流程。
-
-## 已知边界
-
-- Tinker 不能更新 Manifest 中新增的权限、Activity、Service 等组件。
-- 当前 targetSdk 34、minSdk 21，需在调试阶段实测 Android 版本兼容性。
-- 引入 Tinker 后 debug APK 会明显增大，并出现多 dex；后续若需要减小包体再评估裁剪或改为自研模块接口。
-- 所有补丁的签名私钥必须留在离线构建环境，不能写进 App 或 OSS 的静态清单。
+若将来重新引入热更新，需要重新评估：宿主初始化、补丁生成配置、下载后的验签与
+SHA-256 / 基础版本校验、冷启动结果回调与回滚清理。

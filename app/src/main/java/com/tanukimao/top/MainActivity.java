@@ -21,6 +21,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.text.InputType;
+import android.text.InputFilter;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.WindowManager;
@@ -54,6 +55,7 @@ public class MainActivity extends Activity {
     private TextView btnOpenTeaSettings;
     private TextView btnOpenWindowSettings;
     private TextView btnOpenBigTimerSettings;
+    private TextView btnOpenPopupSettings;
     private TextView btnAddTea;
     private TextView tvBatchSummary;
     private TextView tvLanStatus;
@@ -85,7 +87,9 @@ public class MainActivity extends Activity {
     private LinearLayout llBigBgPalette;
     private LinearLayout llBigFontPalette;
     private Switch swBatch;
+    private Switch swTaskPin;
     private Switch swLan;
+    private Switch swPopupEnabled;
     private CheckBox cbMenuTea;
     private CheckBox cbMenuCustom;
     private CheckBox cbMenuBatch;
@@ -98,6 +102,14 @@ public class MainActivity extends Activity {
     private SeekBar sbBigScale;
     private EditText etBigBgRgb;
     private EditText etBigFontRgb;
+    private TextView tvPopupScaleValue;
+    private TextView tvPopupAlphaValue;
+    private LinearLayout llPopupBgPalette;
+    private LinearLayout llPopupSettingsBody;
+    private LinearLayout llPopupPreviewHost;
+    private SeekBar sbPopupScale;
+    private SeekBar sbPopupAlpha;
+    private EditText etPopupBgRgb;
 
     private static final int[] BIG_BG_PALETTE = {
             0xFF0B3D36, 0xFF1F2937, 0xFF4A2915, 0xFF4C1D95,
@@ -106,6 +118,10 @@ public class MainActivity extends Activity {
     private static final int[] BIG_FONT_PALETTE = {
             0xFFFFFFFF, 0xFFFFE08A, 0xFFA7F3D0, 0xFFBAE6FD,
             0xFFFBCFE8, 0xFFFFCC80, 0xFFD1C4E9, 0xFFE0E0E0
+    };
+    private static final int[] POPUP_BG_PALETTE = {
+            0xFF1E2530, 0xFF1F2937, 0xFF111111, 0xFF2C3744,
+            0xFF0B3D36, 0xFF4C1D95, 0xFF1E3A8A, 0xFF7F1D1D
     };
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -174,7 +190,7 @@ public class MainActivity extends Activity {
         settingsAppliedReceiverRegistered = true;
         bindViews();
         tvDeviceInfo.setText(describeDevice());
-        tvAbout.setText("It'sOk · 开源 MIT 许可 · 版本 " + versionName());
+        tvAbout.setText("It's Ok Tea · 开源 MIT 许可 · 版本 " + versionName());
 
         btnToggleBall.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -194,6 +210,14 @@ public class MainActivity extends Activity {
             }
         });
 
+        btnResetPosition.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                TimerService.requestResetPositions(MainActivity.this);
+                Toast.makeText(MainActivity.this, "悬浮球和面板位置已重置", Toast.LENGTH_SHORT).show();
+            }
+        });
+
         swBatch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
@@ -203,6 +227,17 @@ public class MainActivity extends Activity {
                 AppConfig.setBatchEnabled(MainActivity.this, isChecked);
                 buildLeadOptions();
                 updateBatchSummary();
+                notifyServiceReload();
+            }
+        });
+
+        swTaskPin.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                if (suppressListeners) {
+                    return;
+                }
+                AppConfig.setTaskPanelPinned(MainActivity.this, isChecked);
                 notifyServiceReload();
             }
         });
@@ -262,6 +297,12 @@ public class MainActivity extends Activity {
                 openBigTimerSettingsDialog();
             }
         });
+        btnOpenPopupSettings.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openPopupSettingsDialog();
+            }
+        });
 
         syncSettingsToUi();
         buildLeadOptions();
@@ -275,9 +316,11 @@ public class MainActivity extends Activity {
         tvBallState = (TextView) findViewById(R.id.tv_ball_state);
         tvOverlayHint = (TextView) findViewById(R.id.tv_overlay_hint);
         btnToggleBall = (TextView) findViewById(R.id.btn_toggle_ball);
+        btnResetPosition = (TextView) findViewById(R.id.btn_reset_position);
         btnOpenTeaSettings = (TextView) findViewById(R.id.btn_open_tea_settings);
         btnOpenWindowSettings = (TextView) findViewById(R.id.btn_open_window_settings);
         btnOpenBigTimerSettings = (TextView) findViewById(R.id.btn_open_big_timer_settings);
+        btnOpenPopupSettings = (TextView) findViewById(R.id.btn_open_popup_settings);
         tvBatchSummary = (TextView) findViewById(R.id.tv_batch_summary);
         tvLanStatus = (TextView) findViewById(R.id.tv_lan_status);
         llLanActions = (LinearLayout) findViewById(R.id.ll_lan_actions);
@@ -286,6 +329,7 @@ public class MainActivity extends Activity {
         tvAbout = (TextView) findViewById(R.id.tv_about);
         llLead = (LinearLayout) findViewById(R.id.ll_lead);
         swBatch = (Switch) findViewById(R.id.sw_batch);
+        swTaskPin = (Switch) findViewById(R.id.sw_task_pin);
         swLan = (Switch) findViewById(R.id.sw_lan);
         sbPromptRepeat = (SeekBar) findViewById(R.id.sb_prompt_repeat);
         tvPromptRepeatValue = (TextView) findViewById(R.id.tv_prompt_repeat_value);
@@ -331,7 +375,6 @@ public class MainActivity extends Activity {
         sbBallSize = (SeekBar) content.findViewById(R.id.sb_ball_size);
         sbBallAlpha = (SeekBar) content.findViewById(R.id.sb_ball_alpha);
         sbCardSize = (SeekBar) content.findViewById(R.id.sb_card_size);
-        btnResetPosition = (TextView) content.findViewById(R.id.btn_reset_position);
 
         bindSeekBar(sbBallSize, tvBallSizeValue, 70, 130, AppConfig.ballScale(this),
                 new IntSetter() {
@@ -420,17 +463,6 @@ public class MainActivity extends Activity {
                 AppConfig.setShowBatch(MainActivity.this, value);
             }
         });
-        btnResetPosition.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                TimerService.requestResetPositions(MainActivity.this);
-                if (!TimerService.isRunning()) {
-                    Toast.makeText(MainActivity.this, "位置已重置，下次开启悬浮球时生效",
-                            Toast.LENGTH_SHORT).show();
-                }
-            }
-        });
-
         final AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("悬浮窗设置")
                 .setView(content)
@@ -454,7 +486,6 @@ public class MainActivity extends Activity {
                 sbBallSize = null;
                 sbBallAlpha = null;
                 sbCardSize = null;
-                btnResetPosition = null;
             }
         });
         dialog.show();
@@ -547,6 +578,268 @@ public class MainActivity extends Activity {
             }
         });
         dialog.show();
+    }
+
+    private void openPopupSettingsDialog() {
+        View content = LayoutInflater.from(this).inflate(R.layout.dialog_settings_popup, null);
+        sbPopupScale = (SeekBar) content.findViewById(R.id.sb_popup_scale);
+        sbPopupAlpha = (SeekBar) content.findViewById(R.id.sb_popup_alpha);
+        tvPopupScaleValue = (TextView) content.findViewById(R.id.tv_popup_scale_value);
+        tvPopupAlphaValue = (TextView) content.findViewById(R.id.tv_popup_alpha_value);
+        llPopupBgPalette = (LinearLayout) content.findViewById(R.id.ll_popup_bg_palette);
+        llPopupSettingsBody = (LinearLayout) content.findViewById(R.id.ll_popup_settings_body);
+        llPopupPreviewHost = (LinearLayout) content.findViewById(R.id.ll_popup_preview_host);
+        etPopupBgRgb = (EditText) content.findViewById(R.id.et_popup_bg_rgb);
+        swPopupEnabled = (Switch) content.findViewById(R.id.sw_popup_enabled);
+        swPopupEnabled.setChecked(AppConfig.popupEnabled(this));
+        updatePopupSettingsBodyVisibility();
+        swPopupEnabled.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                AppConfig.setPopupEnabled(MainActivity.this, isChecked);
+                updatePopupSettingsBodyVisibility();
+                refreshPopupPreview();
+                notifyServiceReload();
+            }
+        });
+        bindSeekBar(sbPopupScale, tvPopupScaleValue,
+                AppConfig.POPUP_SCALE_MIN, AppConfig.POPUP_SCALE_MAX,
+                AppConfig.popupScalePercent(this), new IntSetter() {
+                    @Override
+                    public void set(int value) {
+                        AppConfig.setPopupScalePercent(MainActivity.this, value);
+                        refreshPopupPreview();
+                    }
+                });
+        bindSeekBar(sbPopupAlpha, tvPopupAlphaValue,
+                AppConfig.POPUP_ALPHA_MIN, AppConfig.POPUP_ALPHA_MAX,
+                AppConfig.popupAlphaPercent(this), new IntSetter() {
+                    @Override
+                    public void set(int value) {
+                        AppConfig.setPopupAlphaPercent(MainActivity.this, value);
+                        refreshPopupPreview();
+                    }
+                });
+        buildPopupBgPalette();
+        syncPopupRgbInput();
+        refreshPopupPreview();
+        content.findViewById(R.id.btn_apply_popup_bg_rgb).setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        applyPopupBgRgb();
+                    }
+                });
+        etPopupBgRgb.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
+            public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent event) {
+                if (actionId == EditorInfo.IME_ACTION_DONE) {
+                    applyPopupBgRgb();
+                    return true;
+                }
+                return false;
+            }
+        });
+        etPopupBgRgb.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                InputMethodManager imm =
+                        (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                if (imm != null) {
+                    imm.showSoftInput(v, InputMethodManager.SHOW_IMPLICIT);
+                }
+            }
+        });
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("弹窗设置")
+                .setView(content)
+                .setPositiveButton("关闭", null)
+                .create();
+        dialog.getWindow().setSoftInputMode(
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
+                        | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(DialogInterface d) {
+                sbPopupScale = null;
+                sbPopupAlpha = null;
+                tvPopupScaleValue = null;
+                tvPopupAlphaValue = null;
+                llPopupBgPalette = null;
+                llPopupSettingsBody = null;
+                llPopupPreviewHost = null;
+                etPopupBgRgb = null;
+                swPopupEnabled = null;
+                TimerService.setPopupRefreshPaused(false);
+            }
+        });
+        TimerService.setPopupRefreshPaused(true);
+        showLanDialog(dialog);
+    }
+
+    private void updatePopupSettingsBodyVisibility() {
+        if (llPopupSettingsBody != null) {
+            llPopupSettingsBody.setVisibility(
+                    AppConfig.popupEnabled(this) ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void refreshPopupPreview() {
+        if (llPopupPreviewHost == null) {
+            return;
+        }
+        llPopupPreviewHost.removeAllViews();
+        if (!AppConfig.popupEnabled(this)) {
+            return;
+        }
+        float ps = AppConfig.popupScalePercent(this) / 100f;
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(AppConfig.popupBackgroundColor(this));
+        shape.setCornerRadius(dp(9f * ps));
+        shape.setStroke(dp(1), 0xFF3A4656);
+        card.setBackground(shape);
+        int pad = dp(9f * ps);
+        card.setPadding(pad, dp(3f * ps), pad, dp(3f * ps));
+        card.setAlpha(AppConfig.popupAlphaPercent(this) / 100f);
+
+        TextView title = previewText("1 项物料即将报废", 12.5f * ps, 0xFFFFC107);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        card.addView(title);
+        TextView hint = previewText("点「已废弃」后不再提醒；点「我知道了」5 分钟后再提醒",
+                8.5f * ps, 0xFFAEB8C2);
+        hint.setPadding(0, dp(1f * ps), 0, dp(2f * ps));
+        card.addView(hint);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(1.5f * ps), 0, dp(1.5f * ps));
+        row.addView(previewText("●", 9f * ps, 0xFFEF5350));
+        TextView name = previewText("示例物料", 12f * ps, 0xFFF2F5F8);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        name.setSingleLine(true);
+        LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        nameLp.leftMargin = dp(1.5f * ps);
+        row.addView(name, nameLp);
+        TextView right = previewText("12:30 · 剩 10 分", 9.5f * ps, 0xFFEF5350);
+        right.setSingleLine(true);
+        row.addView(right);
+        TextView warnIcon = previewText("⚠", 9f * ps, 0xFFFFC107);
+        warnIcon.setPadding(dp(1f * ps), 0, 0, 0);
+        row.addView(warnIcon);
+        card.addView(row);
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams buttonsLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        buttonsLp.topMargin = dp(3f * ps);
+        card.addView(buttons, buttonsLp);
+        TextView ack = previewButton("我知道了", 11.5f * ps, 0xFFE6EDF3,
+                0xFF2C3744, 5f * ps, 3.5f * ps, 6f * ps);
+        LinearLayout.LayoutParams ackLp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        ackLp.rightMargin = dp(1.5f * ps);
+        buttons.addView(ack, ackLp);
+        TextView discard = previewButton("已废弃", 11.5f * ps, Color.WHITE,
+                getResources().getColor(R.color.danger), 5f * ps, 3.5f * ps, 6f * ps);
+        LinearLayout.LayoutParams discardLp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        discardLp.leftMargin = dp(1.5f * ps);
+        buttons.addView(discard, discardLp);
+
+        int width = Math.min(dp(220f * ps),
+                getResources().getDisplayMetrics().widthPixels - dp(160));
+        llPopupPreviewHost.addView(card,
+                new LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+
+    private TextView previewText(String text, float sizeSp, int color) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextSize(sizeSp);
+        view.setTextColor(color);
+        view.setLineSpacing(0f, 1.12f);
+        return view;
+    }
+
+    private TextView previewButton(String label, float sizeSp, int textColor, int bgColor,
+                                   float padH, float padV, float radius) {
+        TextView button = previewText(label, sizeSp, textColor);
+        button.setTypeface(Typeface.DEFAULT_BOLD);
+        button.setGravity(android.view.Gravity.CENTER);
+        button.setPadding(dp(padH), dp(padV), dp(padH), dp(padV));
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(bgColor);
+        shape.setCornerRadius(dp(radius));
+        button.setBackground(shape);
+        return button;
+    }
+
+    private void syncPopupRgbInput() {
+        if (etPopupBgRgb != null) {
+            etPopupBgRgb.setText(rgbText(AppConfig.popupBackgroundColor(this)));
+        }
+    }
+
+    private void applyPopupBgRgb() {
+        EditText field = etPopupBgRgb;
+        if (field == null) {
+            return;
+        }
+        if (field.getText().toString().trim().isEmpty()) {
+            field.setError(null);
+            return;
+        }
+        Integer color = parseRgbInput(field.getText().toString());
+        if (color == null) {
+            field.setError("请输入 R,G,B（0—255），例如 30,37,48");
+            return;
+        }
+        field.setError(null);
+        AppConfig.setPopupBackgroundColor(this, color);
+        notifyServiceReload();
+        buildPopupBgPalette();
+        syncPopupRgbInput();
+        refreshPopupPreview();
+    }
+
+    private void buildPopupBgPalette() {
+        if (llPopupBgPalette == null) {
+            return;
+        }
+        llPopupBgPalette.removeAllViews();
+        int selected = AppConfig.popupBackgroundColor(this);
+        for (final int color : POPUP_BG_PALETTE) {
+            View swatch = new View(this);
+            GradientDrawable shape = new GradientDrawable();
+            shape.setColor(color);
+            shape.setCornerRadius(dp(5));
+            shape.setStroke(color == selected ? dp(3) : dp(1),
+                    color == selected ? getResources().getColor(R.color.primary) : 0x33000000);
+            swatch.setBackground(shape);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(30), 1f);
+            if (llPopupBgPalette.getChildCount() > 0) {
+                lp.leftMargin = dp(4);
+            }
+            swatch.setLayoutParams(lp);
+            swatch.setContentDescription("选择弹窗背景颜色");
+            swatch.setClickable(true);
+            swatch.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    AppConfig.setPopupBackgroundColor(MainActivity.this, color);
+                    notifyServiceReload();
+                    buildPopupBgPalette();
+                    syncPopupRgbInput();
+                    refreshPopupPreview();
+                }
+            });
+            llPopupBgPalette.addView(swatch);
+        }
     }
 
     private TextView.OnEditorActionListener rgbEditorAction(final boolean background) {
@@ -793,6 +1086,7 @@ public class MainActivity extends Activity {
     private void syncSettingsToUi() {
         suppressListeners = true;
         swBatch.setChecked(AppConfig.batchEnabled(this));
+        swTaskPin.setChecked(AppConfig.taskPanelPinned(this));
         swLan.setChecked(AppConfig.lanEnabled(this));
         if (swLanSettingsReceive != null) {
             swLanSettingsReceive.setChecked(AppConfig.lanSettingsReceiveEnabled(this));
@@ -835,6 +1129,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        TimerService.setPopupRefreshPaused(false);
         handler.removeCallbacks(reloadRunnable);
         handler.removeCallbacks(statusTicker);
         handler.removeCallbacks(lanDialogRefreshRunnable);
@@ -917,6 +1212,7 @@ public class MainActivity extends Activity {
         tvBallState.setTextColor(getResources().getColor(
                 running ? R.color.primary : R.color.muted));
         btnToggleBall.setText(running ? "关闭悬浮球" : "开启悬浮球");
+        btnResetPosition.setVisibility(running ? View.VISIBLE : View.GONE);
         if (!canDrawOverlays()) {
             tvOverlayHint.setText("尚未授予「显示在其他应用上层」权限；点「开启悬浮球」后按提示授权。");
         } else if (running) {
@@ -1338,7 +1634,6 @@ public class MainActivity extends Activity {
             menuCheck.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
                 @Override
                 public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                    tea.showInMenu = isChecked;
                     List<TeaType> updated = TeaStore.load(MainActivity.this);
                     for (TeaType item : updated) {
                         if (item.id.equals(tea.id)) {
@@ -1497,20 +1792,32 @@ public class MainActivity extends Activity {
         llLead.removeAllViews();
         boolean enabled = AppConfig.batchEnabled(this);
         int current = AppConfig.leadMinutes(this);
-        for (int i = 0; i < AppConfig.LEAD_OPTIONS.length; i++) {
-            final int option = AppConfig.LEAD_OPTIONS[i];
+        boolean customSelected = true;
+        for (int i = 0; i < AppConfig.LEAD_OPTIONS.length - 1; i++) {
+            if (AppConfig.LEAD_OPTIONS[i] == current) {
+                customSelected = false;
+                break;
+            }
+        }
+        int count = AppConfig.LEAD_OPTIONS.length;
+        for (int i = 0; i < count; i++) {
+            final boolean isCustom = i == count - 1;
+            final int option = isCustom ? 0 : AppConfig.LEAD_OPTIONS[i];
+            boolean selected = isCustom ? customSelected : option == current;
             TextView view = new TextView(this);
-            view.setText(option + " 分");
+            view.setText(isCustom
+                    ? (customSelected ? current + " 分" : "自定义")
+                    : option + " 分");
             view.setTextSize(12f);
             view.setGravity(android.view.Gravity.CENTER);
             view.setPadding(0, dp(8), 0, dp(8));
-            boolean selected = option == current;
-            view.setTextColor(selected ? 0xFFFFFFFF : getResources().getColor(R.color.primary));
+            view.setTextColor(selected
+                    ? 0xFFFFFFFF : getResources().getColor(R.color.primary));
             view.setBackgroundResource(selected
                     ? R.drawable.bg_option_selected : R.drawable.bg_option_normal);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
                     LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            if (i < AppConfig.LEAD_OPTIONS.length - 1) {
+            if (i < count - 1) {
                 lp.rightMargin = dp(4);
             }
             view.setLayoutParams(lp);
@@ -1522,15 +1829,88 @@ public class MainActivity extends Activity {
                     if (!AppConfig.batchEnabled(MainActivity.this)) {
                         return;
                     }
-                    AppConfig.setLeadMinutes(MainActivity.this, option);
-                    buildLeadOptions();
-                    Toast.makeText(MainActivity.this,
-                            "提前提醒设为 " + option + " 分钟（对新创建的提醒生效）",
-                            Toast.LENGTH_SHORT).show();
+                    if (isCustom) {
+                        showLeadMinutesDialog();
+                    } else {
+                        AppConfig.setLeadMinutes(MainActivity.this, option);
+                        buildLeadOptions();
+                        Toast.makeText(MainActivity.this,
+                                "提前提醒设为 " + option + " 分钟（对新创建的提醒生效）",
+                                Toast.LENGTH_SHORT).show();
+                    }
                 }
             });
             llLead.addView(view);
         }
+    }
+
+    private void showLeadMinutesDialog() {
+        int current = AppConfig.leadMinutes(this);
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(2)});
+        input.setHint("1—99");
+        input.setSingleLine(true);
+        input.setSelectAllOnFocus(true);
+        input.setText(String.valueOf(current));
+        input.setSelection(input.length());
+        input.setPadding(dp(10), dp(8), dp(10), dp(8));
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.HORIZONTAL);
+        wrap.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        wrap.setPadding(dp(22), dp(4), dp(22), 0);
+        wrap.addView(input, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView unit = new TextView(this);
+        unit.setText("分钟");
+        unit.setTextSize(14f);
+        unit.setTextColor(getResources().getColor(R.color.muted));
+        unit.setPadding(dp(8), 0, 0, 0);
+        wrap.addView(unit);
+
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("提前提醒时间")
+                .setMessage("报废提醒到期前提前多少分钟开始提醒，请输入 1—99 的整数。")
+                .setView(wrap)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("确定", null)
+                .create();
+        input.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
+            public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent event) {
+                if (actionId == EditorInfo.IME_ACTION_DONE) {
+                    dialog.getButton(DialogInterface.BUTTON_POSITIVE).performClick();
+                    return true;
+                }
+                return false;
+            }
+        });
+        dialog.show();
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        String raw = input.getText().toString().trim();
+                        int minutes;
+                        try {
+                            minutes = Integer.parseInt(raw);
+                        } catch (NumberFormatException e) {
+                            input.setError("请输入 1—99 的整数");
+                            return;
+                        }
+                        if (minutes < AppConfig.LEAD_MINUTES_MIN
+                                || minutes > AppConfig.LEAD_MINUTES_MAX) {
+                            input.setError("请输入 1—99 的整数");
+                            return;
+                        }
+                        AppConfig.setLeadMinutes(MainActivity.this, minutes);
+                        dialog.dismiss();
+                        buildLeadOptions();
+                        Toast.makeText(MainActivity.this,
+                                "提前提醒设为 " + minutes + " 分钟（对新创建的提醒生效）",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
     }
 
     // ------------------------------------------------------------------

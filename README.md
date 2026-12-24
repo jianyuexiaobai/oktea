@@ -1,16 +1,16 @@
-# It'sOk（0.1.0）
+# It's Ok Tea（0.1.1）
 
 一款面向茶饮店和小团队的 Android 计时工具：物料目录、预制计时、报废提醒、可视化大倒计时，以及同一局域网内的无主机同步。
 
-- 应用展示名：`It'sOk`
-- 版本：`versionName 0.1.0`（`versionCode 2`）
+- 应用展示名：设置中显示 `It's Ok Tea`，桌面图标显示 `OkTea`（不能含空格的名称使用 `OkTea`）
+- 版本：`versionName 0.1.1`（`versionCode 3`）
 - 包名：`com.tanukimao.top`
 - 最低系统：Android 5.0（API 21）；`targetSdk` / `compileSdk` 34
 - 纯 Java、无 AndroidX、无第三方运行库依赖；APK 内含 x86 / x86_64 / arm 通用 dex，无 native ABI 限制
 
 代码与资源以 **MIT License** 发布，详见 [LICENSE](LICENSE)；项目提供的语音文件与提示音见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)，构建工具和 Gradle Wrapper 的许可见 [licenses/](licenses)。
 
-![It'sOk 主设置页（旧版 simple tea 界面截图）](docs/screenshots/01-main.png)
+![It's Ok Tea 主设置页（旧版 simple tea 界面截图）](docs/screenshots/01-main.png)
 
 「局域网同步」与「更多设置」二级菜单入口：
 
@@ -24,7 +24,7 @@
 - 物料名称全局唯一，重名会直接拦截并提示「已经有同名物料」。
 - 预制时间 `0—1440` 分钟，`0` 表示不需要预制；倒计时提醒 `1—1440` 分钟（最长 24 小时）。
 - 每个物料有「一级菜单」复选框；勾选的物料会直接列在悬浮菜单中。「预制」打开的物料面板标题为「开始预制物料」；「悬浮窗设置」中的对应显示项名称也为「开始预制物料」。
-- 默认物料：茉莉（预制 8 分钟）、红茶（预制 12 分钟），倒计时提醒均为 4 小时。
+- 默认物料：茉莉（预制 8 分钟）、红茶（预制 12 分钟），倒计时提醒均为 238 分钟（3 小时 58 分钟）。
 - 悬浮菜单第一行是「预制」，其后是直接列出的物料，然后是「自定义」、「计时提醒」；菜单所有文字加粗，菜单宽度缩减为 `120dp`；点菜单外空白处关闭。
 
 ### 报废提醒与预制计时
@@ -101,8 +101,8 @@
 
 ## 安装与使用
 
-1. 安装 `oktea20261224_universal_v0.1.0release.apk`（Android 5.0+）。
-2. 打开「It'sOk」→ 点「开启悬浮球」；第一次需要允许「显示在其他应用上层」。Android 13+ 可能询问通知权限。
+1. 安装 `OkTea20261225_universal_v0.1.1release.apk`（Android 5.0+）。
+2. 打开「It's Ok Tea」→ 点「开启悬浮球」；第一次需要允许「显示在其他应用上层」。Android 13+ 可能询问通知权限。
 3. 在「更多设置 → 物料设置」配置物料；点悬浮球打开菜单，使用「预制」「自定义」或直接点一级菜单物料。
 4. 从菜单「计时提醒」打开任务面板，再点提醒行开始预制。
 5. 关闭悬浮球会停止界面与声音，但记录不会丢；再次开启按原截止时间恢复。
@@ -121,7 +121,7 @@
 ```
 
 - Debug 输出：`app\build\outputs\apk\debug\app-debug.apk`
-- Release 输出：`app\build\outputs\apk\release\oktea<yyyyMMdd>_universal_v<versionName><beta|release>.apk`
+- Release 输出：`app\build\outputs\apk\release\OkTea<yyyyMMdd>_universal_v<versionName><beta|release>.apk`
 - Release 签名从项目根目录的 `keystore.properties` 读取（可参考 `keystore.properties.example`）；`keystore.properties` 和 `keystore/release.keystore` 已被 `.gitignore` 忽略，不要提交。没有该配置时回退到公开的 debug 测试签名。
 - 如无 `local.properties`，在 Android Studio 打开项目时会自动生成；也可参考 `local.properties.example`。
 自行构建的包可能与发布版签名不同。若安装时提示签名冲突，请先确认安装包来源，卸载可能会丢失应用内数据。
@@ -144,9 +144,6 @@ app/src/main/java/com/tanukimao/top/
   UiKit.java              程序化悬浮窗 UI 小工具
 app/src/main/res/         布局、颜色、圆角背景、图标、语音/提示音
 tools/                    图标/提示音生成脚本
-keystore/debug.keystore   公开测试签名
-keystore/release.keystore 私有 release 签名（本地保留，不入库）
-keystore.properties       本地签名配置（本地保留，不入库）
 docs/TEST_REPORT.md       验证记录
 ```
 

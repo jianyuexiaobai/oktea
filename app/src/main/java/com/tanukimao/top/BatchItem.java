@@ -16,6 +16,8 @@ public final class BatchItem {
     public long updatedAt;
     public boolean ackWarn;
     public long warnAckAt;
+    /** 仅在报废提醒窗口点「我知道了」时记录，5 分钟后重新提醒；任务面板的整段静音仍用 ackWarn。 */
+    public long popupAckAt;
     /** Brewing time captured from the tea type when this expiry countdown was created. */
     public int brewMinutes;
     public String teaId = "";
@@ -28,8 +30,8 @@ public final class BatchItem {
         return now >= warnAt && now < expireAt;
     }
 
-    public boolean isWarningAckActive(long now) {
-        return ackWarn && warnAckAt > 0L && now < warnAckAt + AppConfig.WARN_RETRY_MS;
+    public boolean isPopupAckActive(long now) {
+        return popupAckAt > 0L && now < popupAckAt + AppConfig.WARN_POPUP_RETRY_MS;
     }
 
     public boolean isNewerThan(BatchItem other) {
@@ -56,6 +58,7 @@ public final class BatchItem {
             result.put("updatedAt", updatedAt);
             result.put("ackWarn", ackWarn);
             result.put("warnAckAt", warnAckAt);
+            result.put("popupAckAt", popupAckAt);
             result.put("brewMinutes", brewMinutes);
             result.put("teaId", teaId == null ? "" : teaId);
         } catch (JSONException ignored) {
@@ -79,6 +82,7 @@ public final class BatchItem {
         item.updatedAt = json.optLong("updatedAt", 0L);
         item.ackWarn = json.optBoolean("ackWarn", false);
         item.warnAckAt = json.optLong("warnAckAt", 0L);
+        item.popupAckAt = json.optLong("popupAckAt", 0L);
         item.brewMinutes = json.optInt("brewMinutes", 0);
         if (item.brewMinutes < 0 || item.brewMinutes > 1440) {
             item.brewMinutes = 0;

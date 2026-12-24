@@ -1,6 +1,6 @@
 # simple tea 0.0.1beta 验证记录
 
-> 说明：本记录是 0.0.1beta（包名 `com.teatimer.local`）的历史验证结果。当前发布身份为 It'sOk / `com.tanukimao.top` / 0.1.0，使用新的 release 签名（RSA 4096，v1+v2+v3）。
+> 说明：本记录是 0.0.1beta（包名 `com.teatimer.local`）的历史验证结果。当前发布身份为 It's Ok Tea / `com.tanukimao.top` / 0.1.1，使用新的 release 签名（RSA 4096，v1+v2+v3）。
 
 验证 / 封包日期：2026-12-23  
 版本：`0.0.1beta`（`versionCode 1`）  

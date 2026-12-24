@@ -280,19 +280,9 @@
 
             android:layout_height="wrap_content"
 
-            android:text="计时提醒" />
+            android:text="管理提醒" />
 
 
-
-        <TextView
-
-            android:id="@+id/btn_reset_position"
-
-            style="@style/ActionSecondary"
-
-            android:layout_marginTop="10dp"
-
-            android:text="重置悬浮球和面板位置" />
 
         <TextView
 

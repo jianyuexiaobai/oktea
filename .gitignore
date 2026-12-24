@@ -32,7 +32,7 @@ render.experimental.xml
 !keystore/debug.keystore
 # Local signing configuration referencing the private release key (contains secrets)
 keystore.properties
-
+keystore.properties.example
 # Google Services (e.g. APIs or Firebase)
 google-services.json
 
