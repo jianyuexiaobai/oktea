@@ -92,8 +92,8 @@ public final class TeaStore {
 
     private static List<TeaType> defaultCatalog() {
         List<TeaType> list = new ArrayList<>();
-        list.add(new TeaType(newId(), "茉莉", 8, 240));
-        list.add(new TeaType(newId(), "红茶", 12, 240));
+        list.add(new TeaType(newId(), "茉莉", 8, 238));
+        list.add(new TeaType(newId(), "红茶", 12, 238));
         return list;
     }
 }

@@ -18,7 +18,11 @@ public final class AppConfig {
     private static final String KEY_BLOCKED_SETTINGS = "blocked_settings_devices";
 
     public static final int[] LEAD_OPTIONS = {1, 5, 15, 30, 45};
-    public static final int WARN_RETRY_MS = 5 * 60 * 1000;
+    public static final int LEAD_MINUTES_MIN = 1;
+    public static final int LEAD_MINUTES_MAX = 99;
+    public static final int LEAD_MINUTES_DEFAULT = 30;
+    /** 报废提醒窗口点「我知道了」后的再次提醒间隔。 */
+    public static final long WARN_POPUP_RETRY_MS = 5L * 60L * 1000L;
     public static final int PROMPT_REPEAT_MIN = 0;
     public static final int PROMPT_REPEAT_MAX = 20;
     public static final int PROMPT_REPEAT_DEFAULT = 5;
@@ -26,8 +30,17 @@ public final class AppConfig {
     public static final int BIG_TIMER_ALPHA_MAX = 100;
     public static final int BIG_TIMER_SCALE_MIN = 70;
     public static final int BIG_TIMER_SCALE_MAX = 130;
+    public static final int BIG_TIMER_SCALE_DEFAULT = 100;
     public static final int BIG_TIMER_BG_DEFAULT = 0xFF0B3D36;
     public static final int BIG_TIMER_FONT_DEFAULT = 0xFFFFFFFF;
+    public static final int POPUP_SCALE_MIN = 70;
+    public static final int POPUP_SCALE_MAX = 130;
+    public static final int POPUP_SCALE_DEFAULT = 100;
+    public static final int POPUP_ALPHA_MIN = 30;
+    public static final int POPUP_ALPHA_MAX = 100;
+    public static final int POPUP_ALPHA_DEFAULT = 100;
+    public static final int POPUP_BG_DEFAULT = 0xFF1E2530;
+    public static final boolean POPUP_ENABLED_DEFAULT = true;
     public static final int BALL_HIDE_SECONDS_MIN = 1;
     public static final int BALL_HIDE_SECONDS_MAX = 3600;
     public static final int BALL_HIDE_SECONDS_DEFAULT = 30;
@@ -98,17 +111,13 @@ public final class AppConfig {
     }
 
     public static int leadMinutes(Context c) {
-        int v = p(c).getInt("lead_minutes", 30);
-        for (int option : LEAD_OPTIONS) {
-            if (option == v) {
-                return v;
-            }
-        }
-        return 30;
+        return bounded(c, "lead_minutes", LEAD_MINUTES_DEFAULT,
+                LEAD_MINUTES_MIN, LEAD_MINUTES_MAX);
     }
 
     public static void setLeadMinutes(Context c, int v) {
-        p(c).edit().putInt("lead_minutes", v).apply();
+        p(c).edit().putInt("lead_minutes",
+                Math.max(LEAD_MINUTES_MIN, Math.min(LEAD_MINUTES_MAX, v))).apply();
     }
 
     /** Total prompt cycles for brew-done and nearing-expiry alerts; 0 means unlimited. */
@@ -131,6 +140,15 @@ public final class AppConfig {
         p(c).edit().putBoolean("task_panel_opened", v).apply();
     }
 
+    /** Whether the task panel stays open until 「收起」; false means an outside touch closes it. */
+    public static boolean taskPanelPinned(Context c) {
+        return p(c).getBoolean("task_panel_pinned", true);
+    }
+
+    public static void setTaskPanelPinned(Context c, boolean v) {
+        p(c).edit().putBoolean("task_panel_pinned", v).apply();
+    }
+
     public static int bigTimerAlphaPercent(Context c) {
         return bounded(c, "big_timer_alpha", 100,
                 BIG_TIMER_ALPHA_MIN, BIG_TIMER_ALPHA_MAX);
@@ -142,7 +160,7 @@ public final class AppConfig {
     }
 
     public static int bigTimerScalePercent(Context c) {
-        return bounded(c, "big_timer_scale", 100,
+        return bounded(c, "big_timer_scale", BIG_TIMER_SCALE_DEFAULT,
                 BIG_TIMER_SCALE_MIN, BIG_TIMER_SCALE_MAX);
     }
 
@@ -173,6 +191,42 @@ public final class AppConfig {
 
     public static void setBigTimerClickThrough(Context c, boolean v) {
         p(c).edit().putBoolean("big_click_through", v).apply();
+    }
+
+    public static int popupScalePercent(Context c) {
+        return bounded(c, "popup_scale", POPUP_SCALE_DEFAULT,
+                POPUP_SCALE_MIN, POPUP_SCALE_MAX);
+    }
+
+    public static void setPopupScalePercent(Context c, int v) {
+        p(c).edit().putInt("popup_scale",
+                Math.max(POPUP_SCALE_MIN, Math.min(POPUP_SCALE_MAX, v))).apply();
+    }
+
+    public static int popupAlphaPercent(Context c) {
+        return bounded(c, "popup_alpha", POPUP_ALPHA_DEFAULT,
+                POPUP_ALPHA_MIN, POPUP_ALPHA_MAX);
+    }
+
+    public static void setPopupAlphaPercent(Context c, int v) {
+        p(c).edit().putInt("popup_alpha",
+                Math.max(POPUP_ALPHA_MIN, Math.min(POPUP_ALPHA_MAX, v))).apply();
+    }
+
+    public static int popupBackgroundColor(Context c) {
+        return p(c).getInt("popup_bg_color", POPUP_BG_DEFAULT);
+    }
+
+    public static void setPopupBackgroundColor(Context c, int color) {
+        p(c).edit().putInt("popup_bg_color", color).apply();
+    }
+
+    public static boolean popupEnabled(Context c) {
+        return p(c).getBoolean("popup_enabled", POPUP_ENABLED_DEFAULT);
+    }
+
+    public static void setPopupEnabled(Context c, boolean v) {
+        p(c).edit().putBoolean("popup_enabled", v).apply();
     }
 
     public static boolean lanEnabled(Context c) {
@@ -327,13 +381,20 @@ public final class AppConfig {
         p(c).edit().putBoolean("show_batch", v).apply();
     }
 
-    /** Stable random id for this installation; used to break ties during LAN sync. */
-    public static String deviceId(Context c) {
+    /**
+     * Stable random id for this installation; used to break ties during LAN sync.
+     *
+     * <p>This value must never silently regress after a process kill, otherwise a
+     * device would adopt a new identity and treat its own previous snapshots as a
+     * foreign peer. It is therefore written synchronously ({@code commit()}) and
+     * guarded by the same lock as the Lamport clock below.</p>
+     */
+    public static synchronized String deviceId(Context c) {
         SharedPreferences pref = c.getApplicationContext().getSharedPreferences(CLOCK_PREF, 0);
         String id = pref.getString("device_id", null);
         if (id == null || id.isEmpty()) {
             id = UUID.randomUUID().toString();
-            pref.edit().putString("device_id", id).apply();
+            pref.edit().putString("device_id", id).commit();
         }
         return id;
     }
@@ -341,11 +402,15 @@ public final class AppConfig {
     /**
      * Lamport clock: every local change receives a number larger than anything
      * this device has seen. Peers compare revisions, with device id as tiebreaker.
+     *
+     * <p>Written synchronously so a process kill cannot make the persisted clock
+     * fall behind a revision already emitted to peers; a regressed clock would let
+     * a later change be mistaken for an older one and silently dropped by peers.</p>
      */
     public static synchronized long nextRevision(Context c) {
         SharedPreferences pref = c.getApplicationContext().getSharedPreferences(CLOCK_PREF, 0);
         long value = pref.getLong("lamport", 0L) + 1L;
-        pref.edit().putLong("lamport", value).apply();
+        pref.edit().putLong("lamport", value).commit();
         return value;
     }
 
@@ -355,7 +420,7 @@ public final class AppConfig {
         }
         SharedPreferences pref = c.getApplicationContext().getSharedPreferences(CLOCK_PREF, 0);
         if (value > pref.getLong("lamport", 0L)) {
-            pref.edit().putLong("lamport", value).apply();
+            pref.edit().putLong("lamport", value).commit();
         }
     }
 

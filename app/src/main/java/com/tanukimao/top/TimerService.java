@@ -12,6 +12,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Handler;
@@ -30,11 +31,13 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewOutlineProvider;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -44,12 +47,10 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.net.NetworkInterface;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -68,6 +69,7 @@ public class TimerService extends Service {
     public static final String ACTION_START = "com.tanukimao.top.action.START";
     public static final String ACTION_RELOAD = "com.tanukimao.top.action.RELOAD";
     public static final String ACTION_RESET_POSITIONS = "com.tanukimao.top.action.RESET_POSITIONS";
+    public static final String ACTION_RESTORE_BALL = "com.tanukimao.top.action.RESTORE_BALL";
     public static final String ACTION_SETTINGS_APPLIED =
             "com.tanukimao.top.action.SETTINGS_APPLIED";
 
@@ -89,7 +91,19 @@ public class TimerService extends Service {
     private static final int MAX_TOMBSTONE_BATCHES = 60;
     private static final int BIG_WARNING_BG = 0xFF4A2915;
     private static final int BIG_EXPIRED_BG = 0xFFB71C1C;
+    private static final int BIG_BREW_DONE_BG = 0xFF1565C0;
     private static final int BIG_WARNING_TIME = 0xFFFFE08A;
+    private static final int WARN_WINDOW_BG = 0xFF1E2530;
+    private static final int WARN_WINDOW_TITLE = 0xFFFFC107;
+    private static final int WARN_WINDOW_HINT = 0xFFAEB8C2;
+    private static final int WARN_WINDOW_NAME = 0xFFF2F5F8;
+    private static final int WARN_WINDOW_ACCENT = 0xFFEF5350;
+    private static final int WARN_WINDOW_DOT = 0xFFEF5350;
+    private static final int WARN_WINDOW_BTN_BG = 0xFF2C3744;
+    private static final int WARN_WINDOW_BTN_TEXT = 0xFFE6EDF3;
+    private static final int POPUP_LIGHT_BLUE = 0xFF81D4FA;
+    private static final int POPUP_GREEN_BTN = 0xFF1E7B4F;
+    private static final float BIG_TIMER_BASE_FACTOR = 0.85f;
 
     private static volatile TimerService sInstance;
 
@@ -113,6 +127,7 @@ public class TimerService extends Service {
     private EditText customBatchNameField;
     private EditText customBatchTimeField;
     private boolean temporarilyHidden;
+    private boolean popupRefreshPaused;
     private boolean destroyed;
     private int screenW;
     private int screenH;
@@ -180,7 +195,7 @@ public class TimerService extends Service {
         }
     };
 
-    private TextView ballView;
+    private ImageView ballView;
     private WindowManager.LayoutParams ballLp;
     private LinearLayout menuView;
     private WindowManager.LayoutParams menuLp;
@@ -195,6 +210,17 @@ public class TimerService extends Service {
     private LinearLayout bigTimersView;
     private WindowManager.LayoutParams bigTimersLp;
     private final List<BigTimerRef> bigTimerRefs = new ArrayList<>();
+    private LinearLayout warnWindowView;
+    private WindowManager.LayoutParams warnWindowLp;
+    private String warnWindowSignature = "";
+    private final List<WarnRowRef> warnRows = new ArrayList<>();
+    private LinearLayout expiredWindowView;
+    private WindowManager.LayoutParams expiredWindowLp;
+    private String expiredWindowSignature = "";
+    private final List<WarnRowRef> expiredRows = new ArrayList<>();
+    private LinearLayout brewDoneWindowView;
+    private WindowManager.LayoutParams brewDoneWindowLp;
+    private String brewDoneWindowSignature = "";
     private final Runnable restoreAfterTemporaryHideRunnable = new Runnable() {
         @Override
         public void run() {
@@ -269,12 +295,37 @@ public class TimerService extends Service {
         }
     }
 
+    private static final class WarnRowRef {
+        final String id;
+        final TextView right;
+
+        WarnRowRef(String id, TextView right) {
+            this.id = id;
+            this.right = right;
+        }
+    }
+
     // ------------------------------------------------------------------
     // Static entry points used by MainActivity
     // ------------------------------------------------------------------
 
     public static boolean isRunning() {
         return sInstance != null && !sInstance.destroyed;
+    }
+
+    /**
+     * 打开弹窗设置对话框时暂停弹窗重建（保持当前弹窗可见，不隐藏；
+     * 也避免重建的新窗口盖住对话框）；对话框关闭后恢复刷新。
+     */
+    public static void setPopupRefreshPaused(boolean paused) {
+        TimerService s = sInstance;
+        if (s == null || s.destroyed) {
+            return;
+        }
+        s.popupRefreshPaused = paused;
+        if (!paused) {
+            s.refreshPopupWindows(System.currentTimeMillis());
+        }
     }
 
     public static int peerCount() {
@@ -410,6 +461,8 @@ public class TimerService extends Service {
             applySettings(true);
         } else if (ACTION_RESET_POSITIONS.equals(action)) {
             resetPositions();
+        } else if (ACTION_RESTORE_BALL.equals(action)) {
+            restoreAfterTemporaryHide();
         } else if (ACTION_START.equals(action) || action == null) {
             applySettings(false);
         }
@@ -458,6 +511,9 @@ public class TimerService extends Service {
         removeWindow(keypadView);
         removeWindow(taskView);
         removeWindow(bigTimersView);
+        removeWindow(warnWindowView);
+        removeWindow(expiredWindowView);
+        removeWindow(brewDoneWindowView);
         ballView = null;
         menuView = null;
         teaView = null;
@@ -466,6 +522,17 @@ public class TimerService extends Service {
         bigTimersView = null;
         bigTimersLp = null;
         bigTimerRefs.clear();
+        warnWindowView = null;
+        warnWindowLp = null;
+        warnWindowSignature = "";
+        warnRows.clear();
+        expiredWindowView = null;
+        expiredWindowLp = null;
+        expiredWindowSignature = "";
+        expiredRows.clear();
+        brewDoneWindowView = null;
+        brewDoneWindowLp = null;
+        brewDoneWindowSignature = "";
         if (wakeLock != null && wakeLock.isHeld()) {
             wakeLock.release();
         }
@@ -547,12 +614,21 @@ public class TimerService extends Service {
                 : new Notification.Builder(this);
         builder.setSmallIcon(R.drawable.ic_stat_tea)
                 .setContentTitle(getString(R.string.service_notification_title))
-                .setContentText(getString(R.string.service_notification_text))
+                .setContentText(getString(temporarilyHidden
+                        ? R.string.service_notification_hidden_text
+                        : R.string.service_notification_text))
                 .setContentIntent(contentIntent)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .setColor(UiKit.color(this, R.color.primary));
+        if (temporarilyHidden) {
+            Intent restore = new Intent(this, TimerService.class)
+                    .setAction(ACTION_RESTORE_BALL);
+            PendingIntent restoreIntent = PendingIntent.getService(this, 1, restore, piFlags);
+            builder.addAction(R.drawable.ic_stat_tea,
+                    getString(R.string.service_notification_restore_action), restoreIntent);
+        }
         try {
             startForeground(NOTIFICATION_ID, builder.build());
         } catch (Throwable t) {
@@ -633,6 +709,7 @@ public class TimerService extends Service {
             return;
         }
         hideTransientPanels();
+        hideAllPopupWindows();
         temporarilyHidden = true;
         mainHandler.removeCallbacks(restoreAfterTemporaryHideRunnable);
         mainHandler.postDelayed(restoreAfterTemporaryHideRunnable,
@@ -640,6 +717,7 @@ public class TimerService extends Service {
         setOverlayVisibleForHide(ballView, ballLp, false);
         setOverlayVisibleForHide(taskView, taskLp, false);
         setOverlayVisibleForHide(bigTimersView, bigTimersLp, false);
+        startForegroundCompat();
     }
 
     private void restoreAfterTemporaryHide() {
@@ -652,6 +730,7 @@ public class TimerService extends Service {
         setOverlayVisibleForHide(bigTimersView, bigTimersLp, true);
         syncBigTimerClickThrough();
         renderTaskPanel();
+        startForegroundCompat();
     }
 
     private void setOverlayVisibleForHide(View view, WindowManager.LayoutParams lp,
@@ -1349,6 +1428,7 @@ public class TimerService extends Service {
         to.updatedAt = from.updatedAt;
         to.ackWarn = from.ackWarn;
         to.warnAckAt = from.warnAckAt;
+        to.popupAckAt = from.popupAckAt;
         to.brewMinutes = from.brewMinutes;
         to.teaId = from.teaId == null ? "" : from.teaId;
     }
@@ -1467,7 +1547,7 @@ public class TimerService extends Service {
                 }
                 if (now >= item.expireAt) {
                     nextBatchAlarmLevel = 2;
-                } else if (now >= item.warnAt) {
+                } else if (now >= item.warnAt && !item.ackWarn && !item.isPopupAckActive(now)) {
                     prompts.add(new PromptCandidate("b:" + item.id, item.name,
                             PromptCandidate.KIND_WARNING));
                 }
@@ -1915,8 +1995,8 @@ public class TimerService extends Service {
         if (name == null || name.trim().isEmpty()) {
             return "请输入名称";
         }
-        if (name.trim().length() > 20) {
-            return "名称最多 20 个字";
+        if (name.trim().length() > 10) {
+            return "名称最多 10 个字";
         }
         if (countActiveBatches() >= MAX_BATCHES) {
             return "报废提醒最多 40 条，请先处理已到期的";
@@ -1949,6 +2029,7 @@ public class TimerService extends Service {
         item.updatedAt = now;
         item.ackWarn = false;
         item.warnAckAt = 0L;
+        item.popupAckAt = 0L;
         item.brewMinutes = 0;
         item.teaId = "";
         return item;
@@ -2011,17 +2092,19 @@ public class TimerService extends Service {
         if (ballView != null) {
             return true;
         }
-        TextView view = new TextView(this);
-        view.setText("茶");
-        view.setTextColor(Color.WHITE);
-        view.setTypeface(Typeface.DEFAULT_BOLD);
-        view.setGravity(Gravity.CENTER);
-        view.setIncludeFontPadding(false);
-        view.setBackground(UiKit.oval(UiKit.color(this, R.color.primary)));
-        view.setContentDescription("It'sOk 悬浮球");
+        ImageView view = new ImageView(this);
+        view.setImageResource(R.mipmap.ic_launcher);
+        view.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        view.setClipToOutline(true);
+        view.setOutlineProvider(new ViewOutlineProvider() {
+            @Override
+            public void getOutline(View v, Outline outline) {
+                outline.setOval(0, 0, v.getWidth(), v.getHeight());
+            }
+        });
+        view.setContentDescription("It's Ok Tea 悬浮球");
         view.setAlpha(AppConfig.ballAlphaPercent(this) / 100f);
         int size = ballSizePx();
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f * AppConfig.ballScale(this) / 100f);
         ballView = view;
         ballLp = UiKit.overlayParams(this, size, size);
         int defaultX = screenW - size - dp(6);
@@ -2035,7 +2118,7 @@ public class TimerService extends Service {
             Log.e(TAG, "cannot add ball", t);
             ballView = null;
             ballLp = null;
-            Toast.makeText(this, "无法显示悬浮球，请回到 It'sOk 检查悬浮窗权限", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "无法显示悬浮球，请回到 It's Ok Tea 检查悬浮窗权限", Toast.LENGTH_LONG).show();
             stopSelf();
             return false;
         }
@@ -2056,7 +2139,6 @@ public class TimerService extends Service {
             ballLp.y = UiKit.clamp(centerY - size / 2, 0, Math.max(0, screenH - size));
             saveBallPosition();
         }
-        ballView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f * AppConfig.ballScale(this) / 100f);
         ballView.setAlpha(AppConfig.ballAlphaPercent(this) / 100f);
         try {
             windowManager.updateViewLayout(ballView, ballLp);
@@ -2072,7 +2154,7 @@ public class TimerService extends Service {
         positionPrefs.edit().putInt("ball_x", ballLp.x).putInt("ball_y", ballLp.y).apply();
     }
 
-    private void installBallTouch(final TextView view) {
+    private void installBallTouch(final View view) {
         view.setOnTouchListener(new View.OnTouchListener() {
             float downRawX;
             float downRawY;
@@ -2230,7 +2312,7 @@ public class TimerService extends Service {
             }));
         }
         if (AppConfig.showBatch(this)) {
-            root.addView(menuItem("计时提醒", new Runnable() {
+            root.addView(menuItem("管理提醒", new Runnable() {
                 @Override
                 public void run() {
                     hideMenu();
@@ -2341,7 +2423,7 @@ public class TimerService extends Service {
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         if (teas.isEmpty()) {
-            TextView empty = UiKit.text(this, "还没有物料。请打开「It'sOk」App，在「物料设置」里添加。", 13f,
+            TextView empty = UiKit.text(this, "还没有物料。请打开「It's Ok Tea」App，在「物料设置」里添加。", 13f,
                     UiKit.color(this, R.color.muted));
             empty.setPadding(dp(4), dp(16), dp(4), dp(16));
             content.addView(empty);
@@ -2597,10 +2679,11 @@ public class TimerService extends Service {
             bigTimersLp = null;
             return;
         }
-        List<TimerItem> activeBrewTimers = new ArrayList<>();
+        List<TimerItem> activeTimerItems = new ArrayList<>();
         for (TimerItem item : timers) {
-            if (!item.deleted && TimerItem.KIND_BREW.equals(item.kind)) {
-                activeBrewTimers.add(item);
+            if (!item.deleted && (TimerItem.KIND_BREW.equals(item.kind)
+                    || TimerItem.KIND_CUSTOM.equals(item.kind))) {
+                activeTimerItems.add(item);
             }
         }
         List<BatchItem> active = new ArrayList<>();
@@ -2611,13 +2694,13 @@ public class TimerService extends Service {
                 }
             }
         }
-        if (active.isEmpty() && activeBrewTimers.isEmpty()) {
+        if (active.isEmpty() && activeTimerItems.isEmpty()) {
             removeWindow(bigTimersView);
             bigTimersView = null;
             bigTimersLp = null;
             return;
         }
-        Collections.sort(activeBrewTimers, new Comparator<TimerItem>() {
+        Collections.sort(activeTimerItems, new Comparator<TimerItem>() {
             @Override
             public int compare(TimerItem a, TimerItem b) {
                 return Long.compare(a.endAt, b.endAt);
@@ -2630,7 +2713,7 @@ public class TimerService extends Service {
             }
         });
 
-        float scale = AppConfig.bigTimerScalePercent(this) / 100f;
+        float scale = AppConfig.bigTimerScalePercent(this) / 100f * BIG_TIMER_BASE_FACTOR;
         float smallSize = 13f * scale;
         float countdownSize = smallSize * 2f;
         int width = Math.min(dp(208f * scale), Math.max(dp(120), screenW - dp(16)));
@@ -2641,7 +2724,7 @@ public class TimerService extends Service {
         }
         root.setOrientation(LinearLayout.VERTICAL);
         long now = System.currentTimeMillis();
-        for (TimerItem timer : activeBrewTimers) {
+        for (TimerItem timer : activeTimerItems) {
             int closeSize = Math.max(dp(40), Math.round(dp(44f * scale)));
             FrameLayout card = new FrameLayout(this);
             card.setMinimumHeight(dp(58f * scale));
@@ -2672,7 +2755,9 @@ public class TimerService extends Service {
             close.setTypeface(Typeface.DEFAULT_BOLD);
             close.setGravity(Gravity.CENTER);
             close.setPadding(0, 0, 0, 0);
-            close.setContentDescription("删除预制计时" + timerTitle(timer));
+            String timerKindLabel = TimerItem.KIND_BREW.equals(timer.kind)
+                    ? "预制计时" : "自定义计时";
+            close.setContentDescription("删除" + timerKindLabel + timerTitle(timer));
             close.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -2685,7 +2770,7 @@ public class TimerService extends Service {
             FrameLayout.LayoutParams closeLp = new FrameLayout.LayoutParams(
                     closeSize, closeSize, Gravity.END | Gravity.CENTER_VERTICAL);
             card.addView(close, closeLp);
-            card.setContentDescription("预制计时" + timerTitle(timer));
+            card.setContentDescription(timerKindLabel + timerTitle(timer));
             root.addView(card);
             BigTimerRef ref = new BigTimerRef(timer.id, true, label, countdown, card);
             bigTimerRefs.add(ref);
@@ -2713,7 +2798,23 @@ public class TimerService extends Service {
             TextView countdown = UiKit.text(this, "", countdownSize, Color.WHITE);
             countdown.setTypeface(Typeface.DEFAULT_BOLD);
             countdown.setIncludeFontPadding(false);
-            body.addView(countdown);
+            countdown.setSingleLine(true);
+            LinearLayout countdownRow = new LinearLayout(this);
+            countdownRow.setOrientation(LinearLayout.HORIZONTAL);
+            countdownRow.setGravity(Gravity.CENTER_VERTICAL);
+            countdownRow.addView(countdown);
+            if (!hasBrewHistoryForBatch(item.id)) {
+                TextView pending = UiKit.text(this, "待预制", smallSize, Color.WHITE);
+                pending.setTypeface(Typeface.DEFAULT_BOLD);
+                pending.setAlpha(0.78f);
+                pending.setSingleLine(true);
+                LinearLayout.LayoutParams pendingLp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                pendingLp.leftMargin = dp(5f * scale);
+                countdownRow.addView(pending, pendingLp);
+            }
+            body.addView(countdownRow, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
             card.addView(body, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
 
@@ -2775,7 +2876,7 @@ public class TimerService extends Service {
     private void styleBigTimer(BigTimerRef ref, BatchItem item, long now) {
         boolean expired = now >= item.expireAt;
         boolean warning = !expired && now >= item.warnAt;
-        ref.label.setText(batchDisplayName(item) + " · " + formatDeadline(item.expireAt) + "到期");
+        ref.label.setText(batchDisplayName(item) + " · " + formatBigTimerDeadline(item.expireAt) + "到期");
         ref.countdown.setText(expired ? "已过期" : formatRemaining(item.expireAt - now));
         int state = expired ? 2 : (warning ? 1 : 0);
         if (state != ref.styleState) {
@@ -2791,12 +2892,14 @@ public class TimerService extends Service {
 
     private void styleBigBrewTimer(BigTimerRef ref, TimerItem item, long now) {
         boolean ended = now >= item.endAt;
-        ref.label.setText(timerTitle(item) + " · " + formatDeadline(item.endAt) + "到点");
-        ref.countdown.setText(ended ? "已到点" : formatRemaining(item.endAt - now));
+        ref.label.setText(timerTitle(item) + " · " + formatBigTimerDeadline(item.endAt) + "到点");
+        ref.countdown.setText(ended
+                ? "已过 " + formatRemaining(now - item.endAt)
+                : formatRemaining(item.endAt - now));
         int state = ended ? 2 : 0;
         if (state != ref.styleState) {
             ref.styleState = state;
-            int bg = ended ? BIG_EXPIRED_BG : AppConfig.bigTimerBackgroundColor(this);
+            int bg = ended ? BIG_BREW_DONE_BG : AppConfig.bigTimerBackgroundColor(this);
             bg = applyAlpha(bg, AppConfig.bigTimerAlphaPercent(this));
             ref.card.setBackground(UiKit.round(this, bg, 14f, 0x44FFFFFF));
             ref.countdown.setTextColor(ended ? Color.WHITE : AppConfig.bigTimerFontColor(this));
@@ -2851,6 +2954,7 @@ public class TimerService extends Service {
         }
         rows.clear();
         renderBigTimers();
+        refreshPopupWindows(System.currentTimeMillis());
 
         List<TimerItem> activeTimers = new ArrayList<>();
         for (TimerItem item : timers) {
@@ -2906,7 +3010,7 @@ public class TimerService extends Service {
         drag.setPadding(dp(5), dp(1), dp(7), dp(1));
         drag.setContentDescription("拖动面板");
         header.addView(drag);
-        TextView heading = UiKit.text(this, "计时提醒", 16f * scale, UiKit.color(this, R.color.primary));
+        TextView heading = UiKit.text(this, "管理提醒", 16f * scale, UiKit.color(this, R.color.primary));
         heading.setTypeface(Typeface.DEFAULT_BOLD);
         header.addView(heading, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         TextView count = UiKit.text(this, String.valueOf(activeTimers.size() + activeBatches.size()), 12f,
@@ -3005,7 +3109,13 @@ public class TimerService extends Service {
             taskLp.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
             taskLp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED;
         }
+        if (AppConfig.taskPanelPinned(this)) {
+            taskLp.flags &= ~WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH;
+        } else {
+            taskLp.flags |= WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH;
+        }
         attachTaskDrag(drag);
+        attachTaskDrag(root);
         if (reuse) {
             try {
                 windowManager.updateViewLayout(root, taskLp);
@@ -3145,12 +3255,29 @@ public class TimerService extends Service {
         });
         actions.addView(calibrate);
 
-        final String mainLabel = (expired || warning) ? "已处理" : "删除";
+        if (warning) {
+            TextView acknowledge = UiKit.clickableText(this, "知道了", 12.5f * scale,
+                    UiKit.color(this, R.color.primary), 8f, 6f, 7f,
+                    UiKit.color(this, R.color.button_soft), UiKit.color(this, R.color.button_stroke));
+            acknowledge.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    BatchItem fresh = findBatch(item.id);
+                    if (fresh != null && !fresh.deleted) {
+                        ackBatchWarning(fresh);
+                    }
+                }
+            });
+            LinearLayout.LayoutParams ackLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            ackLp.leftMargin = dp(6);
+            actions.addView(acknowledge, ackLp);
+        }
+
+        final String mainLabel = expired ? "已处理" : "删除";
         TextView main = UiKit.clickableText(this, mainLabel, 12.5f * scale,
-                (expired || warning) ? Color.WHITE : UiKit.color(this, R.color.primary),
-                8f, 6f, 7f,
-                (expired || warning) ? UiKit.color(this, R.color.primary)
-                        : UiKit.color(this, R.color.button_soft), 0);
+                Color.WHITE, 8f, 6f, 7f,
+                UiKit.color(this, R.color.danger), 0);
         LinearLayout.LayoutParams mainLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         mainLp.leftMargin = dp(6);
@@ -3173,6 +3300,24 @@ public class TimerService extends Service {
         row.addView(actions);
         rows.add(new RowRef(true, item.id, title, detail));
         return row;
+    }
+
+    private void ackBatchWarning(BatchItem item) {
+        if (item == null || item.deleted) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now < item.warnAt || now >= item.expireAt) {
+            return;
+        }
+        item.ackWarn = true;
+        item.warnAckAt = now;
+        item.rev = AppConfig.nextRevision(this);
+        item.origin = AppConfig.deviceId(this);
+        item.updatedAt = now;
+        cancelPromptPlayback();
+        afterLocalChange();
+        Toast.makeText(this, "已静音临期提醒，倒计时继续", Toast.LENGTH_SHORT).show();
     }
 
     private void confirmDeleteBatch(final BatchItem item) {
@@ -3407,25 +3552,153 @@ public class TimerService extends Service {
         Calendar initial = Calendar.getInstance();
         initial.setTimeInMillis(item.expireAt);
         final String batchId = item.id;
-        final EditText input = new EditText(this);
-        input.setInputType(InputType.TYPE_CLASS_NUMBER);
-        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4)});
-        input.setHint("例如 1830");
-        input.setSingleLine(true);
-        input.setSelectAllOnFocus(true);
-        input.setText(String.format(Locale.US, "%02d%02d",
-                initial.get(Calendar.HOUR_OF_DAY), initial.get(Calendar.MINUTE)));
-        input.setSelection(input.length());
-        input.setContentDescription("24 小时制到期时间，四位数字");
-        input.setPadding(dp(10), dp(8), dp(10), dp(8));
-        LinearLayout inputWrap = new LinearLayout(this);
-        inputWrap.setPadding(dp(22), dp(4), dp(22), 0);
-        inputWrap.addView(input);
+        final char[] digits = {
+                (char) ('0' + initial.get(Calendar.HOUR_OF_DAY) / 10),
+                (char) ('0' + initial.get(Calendar.HOUR_OF_DAY) % 10),
+                (char) ('0' + initial.get(Calendar.MINUTE) / 10),
+                (char) ('0' + initial.get(Calendar.MINUTE) % 10)
+        };
+        final int[] cursor = {0};
+
+        boolean landscape = getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_LANDSCAPE;
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(landscape
+                ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        content.setPadding(dp(20), dp(4), dp(20), 0);
+
+        LinearLayout leftColumn = new LinearLayout(this);
+        leftColumn.setOrientation(LinearLayout.VERTICAL);
+        leftColumn.setGravity(Gravity.CENTER);
+        LinearLayout displayRow = new LinearLayout(this);
+        displayRow.setOrientation(LinearLayout.HORIZONTAL);
+        displayRow.setGravity(Gravity.CENTER);
+        displayRow.setPadding(0, dp(4), 0, dp(4));
+        final TextView[] digitViews = new TextView[4];
+        final Runnable[] refreshRef = new Runnable[1];
+        for (int i = 0; i < 5; i++) {
+            if (i == 2) {
+                TextView colon = UiKit.text(this, ":", 27f, Color.WHITE);
+                colon.setTypeface(Typeface.DEFAULT_BOLD);
+                displayRow.addView(colon);
+                continue;
+            }
+            final int index = i < 2 ? i : i - 1;
+            TextView digitView = UiKit.text(this, "", 27f, Color.WHITE);
+            digitView.setTypeface(Typeface.DEFAULT_BOLD);
+            digitView.setGravity(Gravity.CENTER);
+            digitView.setPadding(dp(2), 0, dp(2), 0);
+            digitView.setMinWidth(dp(22));
+            digitView.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    cursor[0] = index;
+                    if (refreshRef[0] != null) {
+                        refreshRef[0].run();
+                    }
+                }
+            });
+            displayRow.addView(digitView);
+            digitViews[index] = digitView;
+        }
+        leftColumn.addView(displayRow, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        final TextView errorView = UiKit.text(this, "", 12f, 0xFFFF8A80);
+        errorView.setGravity(Gravity.CENTER);
+        errorView.setPadding(0, 0, 0, dp(4));
+        leftColumn.addView(errorView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        final Runnable refresh = new Runnable() {
+            @Override
+            public void run() {
+                for (int i = 0; i < 4; i++) {
+                    char c = digits[i];
+                    digitViews[i].setText(c >= '0' && c <= '9'
+                            ? String.valueOf(c) : "–");
+                    int flags = digitViews[i].getPaintFlags();
+                    if (i == cursor[0]) {
+                        flags |= android.graphics.Paint.UNDERLINE_TEXT_FLAG;
+                    } else {
+                        flags &= ~android.graphics.Paint.UNDERLINE_TEXT_FLAG;
+                    }
+                    digitViews[i].setPaintFlags(flags);
+                }
+            }
+        };
+        refreshRef[0] = refresh;
+
+        LinearLayout keypad = new LinearLayout(this);
+        keypad.setOrientation(LinearLayout.VERTICAL);
+        String[][] rows = {
+                {"1", "2", "3"},
+                {"4", "5", "6"},
+                {"7", "8", "9"},
+                {"清空", "0", "退格"}
+        };
+        for (String[] labels : rows) {
+            LinearLayout line = new LinearLayout(this);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            for (int i = 0; i < labels.length; i++) {
+                final String label = labels[i];
+                TextView key = UiKit.text(this, label, 17f, Color.WHITE);
+                key.setGravity(Gravity.CENTER);
+                key.setPadding(dp(4), dp(10), dp(4), dp(10));
+                key.setClickable(true);
+                key.setFocusable(true);
+                key.setBackgroundColor(0x00000000);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                if (i > 0) {
+                    lp.leftMargin = dp(4);
+                }
+                line.addView(key, lp);
+                key.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        errorView.setText("");
+                        if ("清空".equals(label)) {
+                            for (int d = 0; d < 4; d++) {
+                                digits[d] = ' ';
+                            }
+                            cursor[0] = 0;
+                        } else if ("退格".equals(label)) {
+                            cursor[0] = (cursor[0] + 3) % 4;
+                            digits[cursor[0]] = ' ';
+                        } else {
+                            digits[cursor[0]] = label.charAt(0);
+                            cursor[0] = (cursor[0] + 1) % 4;
+                        }
+                        refresh.run();
+                    }
+                });
+            }
+            LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lineLp.topMargin = dp(4);
+            keypad.addView(line, lineLp);
+        }
+
+        if (landscape) {
+            LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            content.addView(leftColumn, leftLp);
+            LinearLayout.LayoutParams keypadLp = new LinearLayout.LayoutParams(dp(240),
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            keypadLp.leftMargin = dp(16);
+            content.addView(keypad, keypadLp);
+        } else {
+            content.addView(leftColumn, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            content.addView(keypad, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+        refresh.run();
 
         final AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("校准实际到期时间（当前 " + formatDeadline(item.expireAt) + "）")
-                .setMessage("输入今天的实际到期时间：24 小时制 4 位数字，例如 1830；只能晚于现在。")
-                .setView(inputWrap)
+                .setMessage("输入今天的实际到期时间：24 小时制，只能晚于现在。")
+                .setView(content)
                 .setNegativeButton("取消", null)
                 .setPositiveButton("确定", null)
                 .create();
@@ -3434,11 +3707,10 @@ public class TimerService extends Service {
                     ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                     : WindowManager.LayoutParams.TYPE_PHONE);
             dialog.getWindow().setSoftInputMode(
-                    WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
-                            | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+                    WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+                            | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         } catch (Throwable ignored) {
         }
-        input.requestFocus();
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(
                 new View.OnClickListener() {
@@ -3449,10 +3721,9 @@ public class TimerService extends Service {
                             dialog.dismiss();
                             return;
                         }
-                        String raw = input.getText().toString().trim()
-                                .replace(":", "").replace("：", "");
-                        if (raw.length() != 4) {
-                            input.setError("请输入 4 位数字，例如 1830");
+                        String raw = new String(digits);
+                        if (!raw.matches("[0-9]{4}")) {
+                            errorView.setText("请输入 4 位数字，例如 1830");
                             return;
                         }
                         int hour;
@@ -3461,11 +3732,11 @@ public class TimerService extends Service {
                             hour = Integer.parseInt(raw.substring(0, 2));
                             minute = Integer.parseInt(raw.substring(2, 4));
                         } catch (NumberFormatException e) {
-                            input.setError("请输入 4 位数字，例如 1830");
+                            errorView.setText("请输入 4 位数字，例如 1830");
                             return;
                         }
                         if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
-                            input.setError("小时 00—23，分钟 00—59");
+                            errorView.setText("小时 00—23，分钟 00—59");
                             return;
                         }
                         Calendar target = Calendar.getInstance();
@@ -3475,7 +3746,7 @@ public class TimerService extends Service {
                         target.set(Calendar.MILLISECOND, 0);
                         long at = target.getTimeInMillis();
                         if (at <= System.currentTimeMillis()) {
-                            input.setError("只能填今天晚于现在的时间");
+                            errorView.setText("只能填今天晚于现在的时间");
                             return;
                         }
                         dialog.dismiss();
@@ -3498,6 +3769,7 @@ public class TimerService extends Service {
                 newExpireAt - AppConfig.leadMinutes(this) * 60000L);
         item.ackWarn = false;
         item.warnAckAt = 0L;
+        item.popupAckAt = 0L;
         item.rev = AppConfig.nextRevision(this);
         item.origin = AppConfig.deviceId(this);
         item.updatedAt = now;
@@ -3518,7 +3790,8 @@ public class TimerService extends Service {
 
     private String timerDetail(TimerItem item, long now) {
         if (now >= item.endAt) {
-            return "已到点 · " + formatDeadline(item.endAt);
+            return "已过 " + formatRemaining(now - item.endAt)
+                    + " · " + formatDeadline(item.endAt) + " 到点";
         }
         return "剩 " + formatRemaining(item.endAt - now) + " · " + formatDeadline(item.endAt) + " 到点";
     }
@@ -3549,6 +3822,683 @@ public class TimerService extends Service {
             }
         }
         updateBigTimers(now);
+        refreshPopupWindows(now);
+    }
+
+    // ------------------------------------------------------------------
+    // 报废提醒窗口（临期全局悬浮窗）
+    // ------------------------------------------------------------------
+
+    private List<BatchItem> collectWarnWindowItems(long now) {
+        List<BatchItem> result = new ArrayList<>();
+        if (!AppConfig.batchEnabled(this)) {
+            return result;
+        }
+        for (BatchItem item : batches) {
+            if (item.deleted) {
+                continue;
+            }
+            if (now >= item.warnAt && now < item.expireAt
+                    && !item.ackWarn && !item.isPopupAckActive(now)) {
+                result.add(item);
+            }
+        }
+        Collections.sort(result, new Comparator<BatchItem>() {
+            @Override
+            public int compare(BatchItem a, BatchItem b) {
+                return Long.compare(a.expireAt, b.expireAt);
+            }
+        });
+        return result;
+    }
+
+    private void refreshWarnWindow(long now) {
+        if (destroyed || temporarilyHidden) {
+            hideWarnWindow();
+            return;
+        }
+        List<BatchItem> items = collectWarnWindowItems(now);
+        if (items.isEmpty()) {
+            hideWarnWindow();
+            return;
+        }
+        StringBuilder signature = new StringBuilder();
+        for (BatchItem item : items) {
+            signature.append(item.id).append('|').append(batchDisplayName(item)).append(';');
+        }
+        signature.append('#').append(popupStyleSignature());
+        if (warnWindowView == null || !signature.toString().equals(warnWindowSignature)) {
+            buildWarnWindow(items, now, signature.toString());
+        } else {
+            updateWarnWindowTexts(now);
+        }
+    }
+
+    private void hideWarnWindow() {
+        removeWindow(warnWindowView);
+        warnWindowView = null;
+        warnWindowLp = null;
+        warnRows.clear();
+        warnWindowSignature = "";
+    }
+
+    private void buildWarnWindow(List<BatchItem> items, long now, String signature) {
+        hideWarnWindow();
+        float ps = popupScale();
+        int width = popupWidth();
+        int pad = dp(9f * ps);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(UiKit.round(this, AppConfig.popupBackgroundColor(this),
+                9f * ps, 0xFF3A4656));
+        root.setPadding(pad, dp(3f * ps), pad, dp(3f * ps));
+        root.setAlpha(AppConfig.popupAlphaPercent(this) / 100f);
+
+        TextView title = UiKit.text(this, items.size() + " 项物料即将报废",
+                12.5f * ps, WARN_WINDOW_TITLE);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        root.addView(title);
+
+        TextView hint = UiKit.text(this,
+                "点「已废弃」后不再提醒；点「我知道了」5 分钟后再提醒",
+                8.5f * ps, WARN_WINDOW_HINT);
+        hint.setPadding(0, dp(1f * ps), 0, dp(2f * ps));
+        root.addView(hint);
+
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        for (BatchItem item : items) {
+            list.addView(buildWarnWindowRow(item, now));
+        }
+        int innerWidth = width - pad * 2;
+        int listHeight = Math.min(Math.max(dp(20f * ps), measureHeight(list, innerWidth)),
+                dp(160f * ps));
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(list);
+        root.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, listHeight));
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams buttonsLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        buttonsLp.topMargin = dp(3f * ps);
+        root.addView(buttons, buttonsLp);
+
+        TextView ackBtn = UiKit.clickableText(this, "我知道了", 11.5f * ps, WARN_WINDOW_BTN_TEXT,
+                5f * ps, 3.5f * ps, 6f * ps, WARN_WINDOW_BTN_BG, 0);
+        ackBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        ackBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                ackWarnWindowItems();
+            }
+        });
+        LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        leftLp.rightMargin = dp(1.5f * ps);
+        buttons.addView(ackBtn, leftLp);
+
+        TextView discardBtn = UiKit.clickableText(this, "已废弃", 11.5f * ps, Color.WHITE,
+                5f * ps, 3.5f * ps, 6f * ps, UiKit.color(this, R.color.danger), 0);
+        discardBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        discardBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                discardWarnWindowItems();
+            }
+        });
+        LinearLayout.LayoutParams rightLp = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        rightLp.leftMargin = dp(1.5f * ps);
+        buttons.addView(discardBtn, rightLp);
+
+        root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int height = root.getMeasuredHeight();
+        warnWindowLp = UiKit.overlayParams(this, width, height);
+        warnWindowLp.x = dp(8);
+        warnWindowLp.y = dp(8);
+        warnWindowSignature = signature;
+        if (addOverlay(root, warnWindowLp)) {
+            warnWindowView = root;
+        } else {
+            warnWindowLp = null;
+            warnWindowSignature = "";
+        }
+    }
+
+    private View buildWarnWindowRow(BatchItem item, long now) {
+        float ps = popupScale();
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(1.5f * ps), 0, dp(1.5f * ps));
+
+        TextView dot = UiKit.text(this, "●", 9f * ps, WARN_WINDOW_DOT);
+        row.addView(dot);
+
+        TextView name = UiKit.text(this, batchDisplayName(item), 12f * ps, WARN_WINDOW_NAME);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        name.setMaxLines(1);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        nameLp.leftMargin = dp(1.5f * ps);
+        row.addView(name, nameLp);
+
+        TextView right = UiKit.text(this, warnWindowRightText(item, now),
+                9.5f * ps, WARN_WINDOW_ACCENT);
+        right.setSingleLine(true);
+        row.addView(right);
+
+        TextView warnIcon = UiKit.text(this, "⚠", 9f * ps, WARN_WINDOW_TITLE);
+        warnIcon.setPadding(dp(1f * ps), 0, 0, 0);
+        row.addView(warnIcon);
+
+        warnRows.add(new WarnRowRef(item.id, right));
+        return row;
+    }
+
+    private void updateWarnWindowTexts(long now) {
+        for (WarnRowRef ref : warnRows) {
+            BatchItem item = findBatch(ref.id);
+            if (item != null) {
+                ref.right.setText(warnWindowRightText(item, now));
+            }
+        }
+    }
+
+    private String warnWindowRightText(BatchItem item, long now) {
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(item.expireAt);
+        String clock = String.format(Locale.US, "%02d:%02d",
+                cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE));
+        long remainMs = Math.max(0L, item.expireAt - now);
+        long minutes = Math.max(1L, (remainMs + 59999L) / 60000L);
+        return clock + " · 剩 " + minutes + " 分";
+    }
+
+    private void ackWarnWindowItems() {
+        long now = System.currentTimeMillis();
+        List<BatchItem> items = collectWarnWindowItems(now);
+        if (items.isEmpty()) {
+            return;
+        }
+        for (BatchItem item : items) {
+            item.popupAckAt = now;
+            item.rev = AppConfig.nextRevision(this);
+            item.origin = AppConfig.deviceId(this);
+            item.updatedAt = now;
+        }
+        cancelPromptPlayback();
+        afterLocalChange();
+        Toast.makeText(this, "已知道了，5 分钟后再提醒", Toast.LENGTH_SHORT).show();
+    }
+
+    private void discardWarnWindowItems() {
+        long now = System.currentTimeMillis();
+        List<BatchItem> items = collectWarnWindowItems(now);
+        if (items.isEmpty()) {
+            return;
+        }
+        int count = 0;
+        for (BatchItem item : items) {
+            if (item.deleted) {
+                continue;
+            }
+            item.deleted = true;
+            item.rev = AppConfig.nextRevision(this);
+            item.origin = AppConfig.deviceId(this);
+            item.updatedAt = now;
+            deleteLinkedTimers(item.id, now);
+            count++;
+        }
+        if (count == 0) {
+            return;
+        }
+        cancelPromptPlayback();
+        afterLocalChange();
+        Toast.makeText(this, "已废弃 " + count + " 项物料，不再提醒", Toast.LENGTH_SHORT).show();
+    }
+
+    // ------------------------------------------------------------------
+    // 其他全局弹窗：已到期、预制完成，以及统一样式/布局
+    // ------------------------------------------------------------------
+
+    private String popupStyleSignature() {
+        return AppConfig.popupScalePercent(this) + "/"
+                + AppConfig.popupAlphaPercent(this) + "/"
+                + Integer.toHexString(AppConfig.popupBackgroundColor(this));
+    }
+
+    private float popupScale() {
+        return AppConfig.popupScalePercent(this) / 100f;
+    }
+
+    private int popupWidth() {
+        float scale = popupScale();
+        int base = Math.min(dp(220), screenW - dp(24));
+        return Math.min(screenW - dp(16), Math.max(dp(100), Math.round(base * scale)));
+    }
+
+    private void refreshPopupWindows(long now) {
+        if (popupRefreshPaused) {
+            return;
+        }
+        if (!AppConfig.popupEnabled(this)) {
+            hideAllPopupWindows();
+            return;
+        }
+        refreshWarnWindow(now);
+        refreshExpiredWindow(now);
+        refreshBrewDoneWindow(now);
+        layoutPopupWindows();
+    }
+
+    private void hideAllPopupWindows() {
+        hideWarnWindow();
+        hideExpiredWindow();
+        hideBrewDoneWindow();
+    }
+
+    private void layoutPopupWindows() {
+        int margin = dp(8);
+        int gap = dp(8);
+        int top = margin;
+        // 从上到下：已到期 → 临期 → 预制（泡好了），全部贴靠屏幕右上角。
+        if (expiredWindowView != null && expiredWindowLp != null) {
+            expiredWindowLp.x = Math.max(0, screenW - expiredWindowLp.width - margin);
+            expiredWindowLp.y = top;
+            try {
+                windowManager.updateViewLayout(expiredWindowView, expiredWindowLp);
+            } catch (Throwable ignored) {
+            }
+            top += expiredWindowLp.height + gap;
+        }
+        if (warnWindowView != null && warnWindowLp != null) {
+            warnWindowLp.x = Math.max(0, screenW - warnWindowLp.width - margin);
+            warnWindowLp.y = top;
+            try {
+                windowManager.updateViewLayout(warnWindowView, warnWindowLp);
+            } catch (Throwable ignored) {
+            }
+            top += warnWindowLp.height + gap;
+        }
+        if (brewDoneWindowView != null && brewDoneWindowLp != null) {
+            brewDoneWindowLp.x = Math.max(0, screenW - brewDoneWindowLp.width - margin);
+            brewDoneWindowLp.y = top;
+            try {
+                windowManager.updateViewLayout(brewDoneWindowView, brewDoneWindowLp);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    // ---- 已到期窗口 ----
+
+    private List<BatchItem> collectExpiredWindowItems(long now) {
+        List<BatchItem> result = new ArrayList<>();
+        if (!AppConfig.batchEnabled(this)) {
+            return result;
+        }
+        for (BatchItem item : batches) {
+            if (!item.deleted && now >= item.expireAt) {
+                result.add(item);
+            }
+        }
+        Collections.sort(result, new Comparator<BatchItem>() {
+            @Override
+            public int compare(BatchItem a, BatchItem b) {
+                return Long.compare(a.expireAt, b.expireAt);
+            }
+        });
+        return result;
+    }
+
+    private void refreshExpiredWindow(long now) {
+        if (destroyed || temporarilyHidden) {
+            hideExpiredWindow();
+            return;
+        }
+        List<BatchItem> items = collectExpiredWindowItems(now);
+        if (items.isEmpty()) {
+            hideExpiredWindow();
+            return;
+        }
+        StringBuilder signature = new StringBuilder();
+        for (BatchItem item : items) {
+            signature.append(item.id).append('|').append(batchDisplayName(item)).append(';');
+        }
+        signature.append('#').append(popupStyleSignature());
+        if (expiredWindowView == null || !signature.toString().equals(expiredWindowSignature)) {
+            buildExpiredWindow(items, now, signature.toString());
+        } else {
+            updateExpiredWindowTexts(now);
+        }
+    }
+
+    private void hideExpiredWindow() {
+        removeWindow(expiredWindowView);
+        expiredWindowView = null;
+        expiredWindowLp = null;
+        expiredRows.clear();
+        expiredWindowSignature = "";
+    }
+
+    private void buildExpiredWindow(List<BatchItem> items, long now, String signature) {
+        hideExpiredWindow();
+        float ps = popupScale();
+        int width = popupWidth();
+        int pad = dp(9f * ps);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(UiKit.round(this, AppConfig.popupBackgroundColor(this),
+                9f * ps, 0xFF3A4656));
+        root.setPadding(pad, dp(3f * ps), pad, dp(3f * ps));
+        root.setAlpha(AppConfig.popupAlphaPercent(this) / 100f);
+
+        TextView title = UiKit.text(this, items.size() + " 项物料已到期",
+                12.5f * ps, WARN_WINDOW_ACCENT);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        root.addView(title);
+
+        TextView hint = UiKit.text(this,
+                "请立即废弃，处理后点「已处理」", 8.5f * ps, WARN_WINDOW_HINT);
+        hint.setPadding(0, dp(1f * ps), 0, dp(2f * ps));
+        root.addView(hint);
+
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        for (BatchItem item : items) {
+            list.addView(buildExpiredWindowRow(item, now));
+        }
+        int innerWidth = width - pad * 2;
+        int listHeight = Math.min(Math.max(dp(20f * ps), measureHeight(list, innerWidth)),
+                dp(160f * ps));
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(list);
+        root.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, listHeight));
+
+        TextView discardBtn = UiKit.clickableText(this, "已处理", 11.5f * ps, Color.WHITE,
+                5f * ps, 3.5f * ps, 6f * ps, UiKit.color(this, R.color.danger), 0);
+        discardBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        discardBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                discardExpiredWindowItems();
+            }
+        });
+        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        btnLp.topMargin = dp(3f * ps);
+        root.addView(discardBtn, btnLp);
+
+        root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int height = root.getMeasuredHeight();
+        expiredWindowLp = UiKit.overlayParams(this, width, height);
+        expiredWindowLp.x = dp(8);
+        expiredWindowLp.y = dp(8);
+        expiredWindowSignature = signature;
+        if (addOverlay(root, expiredWindowLp)) {
+            expiredWindowView = root;
+        } else {
+            expiredWindowLp = null;
+            expiredWindowSignature = "";
+        }
+    }
+
+    private View buildExpiredWindowRow(BatchItem item, long now) {
+        float ps = popupScale();
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(1.5f * ps), 0, dp(1.5f * ps));
+
+        TextView dot = UiKit.text(this, "●", 9f * ps, WARN_WINDOW_ACCENT);
+        row.addView(dot);
+
+        TextView name = UiKit.text(this, batchDisplayName(item), 12f * ps, WARN_WINDOW_NAME);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        name.setMaxLines(1);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        nameLp.leftMargin = dp(1.5f * ps);
+        row.addView(name, nameLp);
+
+        TextView right = UiKit.text(this, expiredWindowRightText(item, now),
+                9.5f * ps, WARN_WINDOW_ACCENT);
+        right.setSingleLine(true);
+        row.addView(right);
+        expiredRows.add(new WarnRowRef(item.id, right));
+        return row;
+    }
+
+    private void updateExpiredWindowTexts(long now) {
+        for (WarnRowRef ref : expiredRows) {
+            BatchItem item = findBatch(ref.id);
+            if (item != null) {
+                ref.right.setText(expiredWindowRightText(item, now));
+            }
+        }
+    }
+
+    private String expiredWindowRightText(BatchItem item, long now) {
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(item.expireAt);
+        String clock = String.format(Locale.US, "%02d:%02d",
+                cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE));
+        long minutes = Math.max(0L, (now - item.expireAt) / 60000L);
+        return clock + " · 已超 " + minutes + " 分";
+    }
+
+    private void discardExpiredWindowItems() {
+        long now = System.currentTimeMillis();
+        List<BatchItem> items = collectExpiredWindowItems(now);
+        if (items.isEmpty()) {
+            return;
+        }
+        int count = 0;
+        for (BatchItem item : items) {
+            if (item.deleted) {
+                continue;
+            }
+            item.deleted = true;
+            item.rev = AppConfig.nextRevision(this);
+            item.origin = AppConfig.deviceId(this);
+            item.updatedAt = now;
+            deleteLinkedTimers(item.id, now);
+            count++;
+        }
+        if (count == 0) {
+            return;
+        }
+        cancelPromptPlayback();
+        afterLocalChange();
+        Toast.makeText(this, "已处理 " + count + " 项物料，不再提醒", Toast.LENGTH_SHORT).show();
+    }
+
+    // ---- 预制完成（泡好了）窗口 ----
+
+    private List<TimerItem> collectBrewDoneWindowItems(long now) {
+        List<TimerItem> result = new ArrayList<>();
+        for (TimerItem item : timers) {
+            if (!item.deleted && TimerItem.KIND_BREW.equals(item.kind) && now >= item.endAt) {
+                result.add(item);
+            }
+        }
+        Collections.sort(result, new Comparator<TimerItem>() {
+            @Override
+            public int compare(TimerItem a, TimerItem b) {
+                return Long.compare(a.endAt, b.endAt);
+            }
+        });
+        return result;
+    }
+
+    private void refreshBrewDoneWindow(long now) {
+        if (destroyed || temporarilyHidden) {
+            hideBrewDoneWindow();
+            return;
+        }
+        List<TimerItem> items = collectBrewDoneWindowItems(now);
+        if (items.isEmpty()) {
+            hideBrewDoneWindow();
+            return;
+        }
+        StringBuilder signature = new StringBuilder();
+        for (TimerItem item : items) {
+            signature.append(item.id).append('|').append(brewDoneDisplayName(item)).append(';');
+        }
+        signature.append('#').append(popupStyleSignature());
+        if (brewDoneWindowView == null
+                || !signature.toString().equals(brewDoneWindowSignature)) {
+            buildBrewDoneWindow(items, signature.toString());
+        }
+    }
+
+    private void hideBrewDoneWindow() {
+        removeWindow(brewDoneWindowView);
+        brewDoneWindowView = null;
+        brewDoneWindowLp = null;
+        brewDoneWindowSignature = "";
+    }
+
+    private String brewDoneDisplayName(TimerItem item) {
+        BatchItem source = findBatch(item.sourceBatchId);
+        if (source != null && !source.deleted) {
+            return batchDisplayName(source);
+        }
+        return item.name == null ? "" : item.name;
+    }
+
+    private void buildBrewDoneWindow(List<TimerItem> items, String signature) {
+        hideBrewDoneWindow();
+        float ps = popupScale();
+        int width = popupWidth();
+        int pad = dp(9f * ps);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(UiKit.round(this, AppConfig.popupBackgroundColor(this),
+                9f * ps, 0xFF3A4656));
+        root.setPadding(pad, dp(3f * ps), pad, dp(3f * ps));
+        root.setAlpha(AppConfig.popupAlphaPercent(this) / 100f);
+
+        String titleText;
+        if (items.size() == 1) {
+            titleText = brewDoneDisplayName(items.get(0)) + " 预制完成";
+        } else {
+            titleText = items.size() + " 项预制完成";
+        }
+        TextView title = UiKit.text(this, titleText, 12.5f * ps, POPUP_LIGHT_BLUE);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        root.addView(title);
+
+        TextView hint = UiKit.text(this,
+                "已处理后点下面按钮，关闭提醒", 8.5f * ps, WARN_WINDOW_HINT);
+        hint.setPadding(0, dp(1f * ps), 0, dp(2f * ps));
+        root.addView(hint);
+
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        for (TimerItem item : items) {
+            list.addView(buildBrewDoneWindowRow(item));
+        }
+        int innerWidth = width - pad * 2;
+        int listHeight = Math.min(Math.max(dp(20f * ps), measureHeight(list, innerWidth)),
+                dp(160f * ps));
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(list);
+        root.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, listHeight));
+
+        TextView doneBtn = UiKit.clickableText(this, "已处理", 11.5f * ps, Color.WHITE,
+                5f * ps, 3.5f * ps, 6f * ps, POPUP_GREEN_BTN, 0);
+        doneBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        doneBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                finishBrewDoneWindowItems();
+            }
+        });
+        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        btnLp.topMargin = dp(3f * ps);
+        root.addView(doneBtn, btnLp);
+
+        root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int height = root.getMeasuredHeight();
+        brewDoneWindowLp = UiKit.overlayParams(this, width, height);
+        brewDoneWindowLp.x = dp(8);
+        brewDoneWindowLp.y = dp(8);
+        brewDoneWindowSignature = signature;
+        if (addOverlay(root, brewDoneWindowLp)) {
+            brewDoneWindowView = root;
+        } else {
+            brewDoneWindowLp = null;
+            brewDoneWindowSignature = "";
+        }
+    }
+
+    private View buildBrewDoneWindowRow(TimerItem item) {
+        float ps = popupScale();
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(1.5f * ps), 0, dp(1.5f * ps));
+
+        TextView dot = UiKit.text(this, "●", 9f * ps, POPUP_LIGHT_BLUE);
+        row.addView(dot);
+
+        TextView name = UiKit.text(this, brewDoneDisplayName(item), 12f * ps, WARN_WINDOW_NAME);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        name.setMaxLines(1);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        nameLp.leftMargin = dp(1.5f * ps);
+        row.addView(name, nameLp);
+
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(item.endAt);
+        String clock = String.format(Locale.US, "%02d:%02d",
+                cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE));
+        TextView right = UiKit.text(this, "泡好于 " + clock, 9.5f * ps, WARN_WINDOW_HINT);
+        right.setSingleLine(true);
+        row.addView(right);
+        return row;
+    }
+
+    private void finishBrewDoneWindowItems() {
+        long now = System.currentTimeMillis();
+        List<TimerItem> items = collectBrewDoneWindowItems(now);
+        if (items.isEmpty()) {
+            return;
+        }
+        int count = 0;
+        for (TimerItem item : items) {
+            if (item.deleted) {
+                continue;
+            }
+            item.deleted = true;
+            item.rev = AppConfig.nextRevision(this);
+            item.origin = AppConfig.deviceId(this);
+            item.updatedAt = now;
+            count++;
+        }
+        if (count == 0) {
+            return;
+        }
+        cancelPromptPlayback();
+        afterLocalChange();
+        Toast.makeText(this, "已处理，关闭提醒", Toast.LENGTH_SHORT).show();
     }
 
     private void attachTaskDrag(View handle) {
@@ -3564,6 +4514,14 @@ public class TimerService extends Service {
                     return false;
                 }
                 switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_OUTSIDE:
+                        if (!AppConfig.taskPanelPinned(TimerService.this)) {
+                            resetCustomBatchFormState();
+                            taskCollapsed = true;
+                            AppConfig.setTaskPanelOpened(TimerService.this, false);
+                            renderTaskPanel();
+                        }
+                        return true;
                     case MotionEvent.ACTION_DOWN:
                         downRawX = event.getRawX();
                         downRawY = event.getRawY();
@@ -3649,8 +4607,50 @@ public class TimerService extends Service {
         Calendar now = Calendar.getInstance();
         boolean sameDay = target.get(Calendar.YEAR) == now.get(Calendar.YEAR)
                 && target.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR);
-        SimpleDateFormat format = new SimpleDateFormat(sameDay ? "HH:mm" : "M月d日 HH:mm", Locale.CHINA);
-        return format.format(new Date(at));
+        String clock = String.format(Locale.US, "%02d:%02d",
+                target.get(Calendar.HOUR_OF_DAY), target.get(Calendar.MINUTE));
+        if (sameDay) {
+            return clock;
+        }
+        return (target.get(Calendar.MONTH) + 1) + "月"
+                + target.get(Calendar.DAY_OF_MONTH) + "日 " + clock;
+    }
+
+    /**
+     * 大倒计时标题专用的相对日期：当天只显示 HH:mm，次日显示「次日 HH:mm」，
+     * 更远显示「N天后 HH:mm」，过去的日期显示「昨天 / N天前」，不出现年月日。
+     */
+    private String formatBigTimerDeadline(long at) {
+        Calendar target = Calendar.getInstance();
+        target.setTimeInMillis(at);
+        Calendar now = Calendar.getInstance();
+        String clock = String.format(Locale.US, "%02d:%02d",
+                target.get(Calendar.HOUR_OF_DAY), target.get(Calendar.MINUTE));
+        Calendar targetDay = (Calendar) target.clone();
+        targetDay.set(Calendar.HOUR_OF_DAY, 0);
+        targetDay.set(Calendar.MINUTE, 0);
+        targetDay.set(Calendar.SECOND, 0);
+        targetDay.set(Calendar.MILLISECOND, 0);
+        Calendar nowDay = (Calendar) now.clone();
+        nowDay.set(Calendar.HOUR_OF_DAY, 0);
+        nowDay.set(Calendar.MINUTE, 0);
+        nowDay.set(Calendar.SECOND, 0);
+        nowDay.set(Calendar.MILLISECOND, 0);
+        long dayDiff = Math.round(
+                (targetDay.getTimeInMillis() - nowDay.getTimeInMillis()) / 86400000.0);
+        if (dayDiff == 0L) {
+            return clock;
+        }
+        if (dayDiff == 1L) {
+            return "次日 " + clock;
+        }
+        if (dayDiff > 1L) {
+            return dayDiff + "天后 " + clock;
+        }
+        if (dayDiff == -1L) {
+            return "昨天 " + clock;
+        }
+        return (-dayDiff) + "天前 " + clock;
     }
 
     private static String formatShortMinutes(int minutes) {

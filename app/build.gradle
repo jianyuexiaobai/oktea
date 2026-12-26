@@ -2,7 +2,7 @@ plugins {
     id 'com.android.application'
 }
 
-def simpleTeaVersionName = '0.1.0'
+def simpleTeaVersionName = '0.1.1'
 
 def keystorePropertiesFile = rootProject.file('keystore.properties')
 def keystoreProperties = new Properties()
@@ -21,7 +21,7 @@ android {
         applicationId 'com.tanukimao.top'
         minSdk 21
         targetSdk 34
-        versionCode 2
+        versionCode 3
         versionName simpleTeaVersionName
     }
 
@@ -60,7 +60,9 @@ android {
             signingConfig signingConfigs.debugLocal
         }
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             // Use the private release key configured in keystore.properties.
             // Only fall back to the public debug-local key when it is absent.
             signingConfig hasReleaseKeystore ? signingConfigs.release : signingConfigs.debugLocal
@@ -80,13 +82,12 @@ androidComponents {
         def channel = simpleTeaVersionName.toLowerCase(java.util.Locale.ROOT).contains('beta')
                 ? 'beta' : 'release'
         variant.outputs.forEach { output ->
-            output.outputFileName.set("oktea${buildDate}_universal_v${simpleTeaVersionName}${channel}.apk")
+            output.outputFileName.set("OkTea${buildDate}_universal_v${simpleTeaVersionName}${channel}.apk")
         }
     }
 }
 
 dependencies {
-    // Tinker 运行时已放入工程，但当前版本不初始化也不加载补丁；
-    // 只作为后续热更新调试的基础，接口见 hotfix/HotfixManager.java。
-    implementation 'com.tencent.tinker:tinker-android-lib:1.9.15.5'
+    // 项目暂不启用热更新；原先只作为占位、从未被业务代码调用的
+    // Tinker 运行时依赖已移除，以减小 APK 与安装后的 ART 编译体积。
 }

@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">It\'sOk</string>
-    <string name="service_channel_name">It\'sOk 运行状态</string>
-    <string name="service_channel_desc">保持悬浮球、计时提醒运行</string>
-    <string name="service_notification_title">It\'sOk 正在运行</string>
+    <string name="app_name">It\'s Ok Tea</string>
+    <string name="app_name_launcher">OkTea</string>
+    <string name="service_channel_name">It\'s Ok Tea 运行状态</string>
+    <string name="service_channel_desc">保持悬浮球、管理提醒运行</string>
+    <string name="service_notification_title">It\'s Ok Tea 正在运行</string>
     <string name="service_notification_text">点击返回设置页</string>
+    <string name="service_notification_hidden_text">悬浮球已临时隐藏，点「恢复悬浮球」立即显示</string>
+    <string name="service_notification_restore_action">恢复悬浮球</string>
 </resources>

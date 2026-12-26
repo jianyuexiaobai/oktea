@@ -51,10 +51,8 @@ final class AlarmPlayer {
         stop();
         MediaPlayer mediaPlayer = new MediaPlayer();
         try {
-            mediaPlayer.setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build());
+            mediaPlayer.setAudioAttributes(AlertAudio.attributes(
+                    AudioAttributes.CONTENT_TYPE_SONIFICATION));
             AssetFileDescriptor afd = context.getResources().openRawResourceFd(rawId);
             try {
                 mediaPlayer.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());

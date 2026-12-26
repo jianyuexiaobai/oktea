@@ -101,10 +101,8 @@ final class VoicePrompter {
                     unavailable = true;
                     Log.i(TAG, "Chinese TTS not available, result=" + language);
                 } else {
-                    engine.setAudioAttributes(new AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ALARM)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                            .build());
+                    engine.setAudioAttributes(AlertAudio.attributes(
+                            AudioAttributes.CONTENT_TYPE_SPEECH));
                     engine.setOnUtteranceProgressListener(utteranceListener);
                     ready = true;
                     Log.i(TAG, "Chinese TTS ready");
@@ -216,10 +214,7 @@ final class VoicePrompter {
     private boolean playClip(final int rawRes) {
         final MediaPlayer mp = new MediaPlayer();
         try {
-            mp.setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build());
+            mp.setAudioAttributes(AlertAudio.attributes(AudioAttributes.CONTENT_TYPE_SPEECH));
             AssetFileDescriptor afd = context.getResources().openRawResourceFd(rawRes);
             try {
                 mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
